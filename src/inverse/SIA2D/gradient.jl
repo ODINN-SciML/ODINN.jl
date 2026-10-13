@@ -48,7 +48,6 @@ function SIA2D_grad_batch!(θ, simulation::Inversion)
     results = getindex.(loss_results, 2)
     simulation.results.simulation = results
     params = simulation.parameters
-    tspan = params.simulation.tspan
 
     dLdθs_vector = Vector{typeof(θ)}()
     loss_function = params.UDE.empirical_loss_function
@@ -64,6 +63,7 @@ function SIA2D_grad_batch!(θ, simulation::Inversion)
         Δt = diff(t)
         H = result.H
         glacier = simulation.glaciers[i]
+        tspan = glacier_tspan(simulation, i)
 
         ## 2- Reference data
 
@@ -90,6 +90,8 @@ function SIA2D_grad_batch!(θ, simulation::Inversion)
         tstops = sort(unique(vcat(
             tstops, params.solver.tstops, tH_ref, tV_ref,
             tstopsDiscreteLoss, tstopsAggregatedLoss)))
+        # Observations outside the time window are not simulated, as in the forward
+        tstops = filter(t -> tspan[1] <= t <= tspan[2], tstops)
 
         @assert length(t) == length(tstops) "The size of tstops does not match with the size of the reference times."
         @assert isapprox(t, tstops, rtol = 1e-7) "Times in tstops and reference times in result do not coincide. Maximum difference is $(maximum(abs.(t-tstops)))"
@@ -268,9 +270,11 @@ function SIA2D_grad_batch!(θ, simulation::Inversion)
             """
             if simulation.parameters.UDE.grad.interpolation == :Linear
                 H_itp = interpolate((t,), H, Gridded(Linear()))
+                # When there is only one reference data we use a constant interpolator
                 H_ref_itp = useThickness ?
-                            interpolate((tH_ref,), H_ref, Gridded(Linear())) : nothing
-                # When there is only one reference velocity data we use a constant interpolator
+                            (length(tH_ref)>1 ?
+                             interpolate((tH_ref,), H_ref, Gridded(Linear())) :
+                             t -> only(H_ref)) : nothing
                 Vabs_ref_itp = useVelocity ?
                                (length(tV_ref)>1 ?
                                 interpolate((tV_ref,), Vabs_ref, Gridded(Linear())) :
@@ -374,8 +378,7 @@ function SIA2D_grad_batch!(θ, simulation::Inversion)
                     tstopsAggregatedLoss=tstopsAggregatedLoss
 
                     function (t, u)
-                        ind = Sleipnir.indFromT(
-                            simulation.parameters.simulation.tspan, [t], tstopsAggregatedLoss)[1]
+                        ind = Sleipnir.indFromT(tspan, [t], tstopsAggregatedLoss)[1]
                         u .+= ∂L∂H_aggregated_loss[ind]
                     end
                 end
