@@ -111,7 +111,7 @@ They are defined as a subtype of `TimeAggregatedLoss` and this class of losses i
 
 !!! warning "Advanced features"
 
-    The `LossDhdt` loss function could be writen in a similar form as in the remark above:
+    The `LossDhdt` loss function could be written in a similar form as in the remark above:
 
     ```math
     \ell\left(\int_{t\in\tau}\int_{x\in\Omega} \hat H(t,x) d\mu_t(t)d\mu_x(x), \text{dhdt}(x) \right)
