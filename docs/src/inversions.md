@@ -72,7 +72,7 @@ observations(glacier)          # one row per observation, sorted in time
 plot_observations(glacier)     # 3D: space and time, thickness and velocity in different colours
 ```
 
-With `use_glathida_data = true`, the dated GlaThiDa surveys are attached to the glacier as thickness observations.
+With `use_glathida_data = true`, the dated GlaThiDa surveys are attached to the glacier as thickness observations, merged with the observations of a `thickness_obs` folder when the glacier has one (see [Your own glacier ice thickness observations](@ref)).
 
 The initial condition is best constrained when the simulation starts on an observation: the observation then constrains $H_0$ directly, and not through the dynamics of the first time steps. These are the ways to choose the start of each glacier:
 
@@ -302,7 +302,7 @@ A transient inversion fits the trajectory of the glacier, not only one state. Th
 
 The ingredients of a transient inversion are:
 
-  - **Dated observations.** `observations(glacier)` lists what is available for each glacier, and when (see [Observations and time windows](@ref)). With `use_glathida_data = true`, the dated GlaThiDa thickness surveys are part of it.
+  - **Dated observations.** `observations(glacier)` lists what is available for each glacier, and when (see [Observations and time windows](@ref)). With `use_glathida_data = true`, the dated GlaThiDa thickness surveys are part of it, and so are the observations of a `thickness_obs` folder when the glacier has one.
   - **Losses that use the dates.** `LossH` compares the simulated thickness with each thickness survey at its date, and `LossS` compares the simulated surface with each DEM at its date. `LossAvgV` compares a time average of the simulated velocities with a velocity map that is itself a time average, such as Millan22. With such data, always use `LossAvgV` instead of `LossV`: `LossV` would compare the simulation at one date with an average. A `MultiLoss` with several of them constrains the trajectory at several dates.
   - **A time window that covers the observations.** Each glacier can have its own window with `glacier_tspans`, and `align_start!` moves the start of each glacier to its first observation (see [Observations and time windows](@ref)).
   - **A well-constrained start.** The trajectory is strongly conditioned by its initial state: invert the initial condition, and let the bed be free so that the surface observations constrain it (see [Inversion with respect to initial state of the glacier](@ref) and [Inversion of the bed](@ref)).
