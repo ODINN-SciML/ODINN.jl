@@ -514,6 +514,13 @@ function test_observation_weights()
     @test ODINN.observation_weighting(loss, :V) == :uniform
     @test ODINN.observation_weighting(LossHV(), :H) == :uniform
     @test isnothing(ODINN.observation_weighting(LossH(), :V))
+    # Two terms with different weightings of the same observations are refused
+    @test_throws ArgumentError ODINN.observation_weighting(
+        MultiLoss(losses = (LossH(), LossH(weighting = :time_span)), λs = (1.0, 1.0)), :H)
+    # A flat LossHV cannot conflict (its vLoss answers nothing for :H); nested composites can
+    @test_throws ArgumentError ODINN.observation_weighting(
+        LossHV(hLoss = LossH(weighting = :time_span),
+            vLoss = LossHV(hLoss = LossH(weighting = :uniform), vLoss = LossV())), :H)
 end
 
 """

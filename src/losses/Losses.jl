@@ -449,8 +449,10 @@ discreteLossSteps(lossType::AbstractLoss, tspan) = Vector{Float64}()
 """
     observation_weighting(lossType, var::Symbol)
 
-Weighting of the observations of `var` (`:H` or `:V`) chosen in the loss, or `nothing` if
-the loss doesn't use these observations.
+Weighting of the observations of `var` (`:H` or `:V`) used in the loss, or `nothing` if
+the loss doesn't use these observations. The terms of a composite loss must agree on it:
+an `ArgumentError` is thrown if they use different weightings for the observations of the
+same variable.
 """
 observation_weighting(lossType::AbstractLoss, var::Symbol) = nothing
 function observation_weighting(lossType::LossH, var::Symbol)
@@ -460,8 +462,13 @@ function observation_weighting(lossType::LossV, var::Symbol)
     var == :V ? lossType.weighting : nothing
 end
 function observation_weighting(lossType::LossHV, var::Symbol)
-    w = observation_weighting(lossType.hLoss, var)
-    return isnothing(w) ? observation_weighting(lossType.vLoss, var) : w
+    # The weights of the observations are shared by the two losses
+    ws = unique(filter(!isnothing,
+        (observation_weighting(lossType.hLoss, var),
+            observation_weighting(lossType.vLoss, var))))
+    length(ws) > 1 && throw(ArgumentError("The two losses of the LossHV use different \
+        weightings for the observations of $(var): $(ws). Use the same one."))
+    return isempty(ws) ? nothing : only(ws)
 end
 
 """
