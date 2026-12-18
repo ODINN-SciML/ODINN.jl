@@ -60,8 +60,10 @@ function VJP_λ_∂SIA∂H_discrete(
     ∇Sx = Huginn.avg_y(dSdx)
     ∇Sy = Huginn.avg_x(dSdy)
 
-    # Compute surface slope
-    ∇S = (∇Sx .^ 2 .+ ∇Sy .^ 2) .^ (1/2)
+    # Compute surface slope, with the same ϵ regularization as Huginn's forward
+    # (`SIA2D!` and the surface velocity): without it the adjoint divides by
+    # zero at flat cells where the forward is regularized.
+    ∇S = (∇Sx .^ 2 .+ ∇Sy .^ 2 .+ params.physical.ϵ) .^ (1/2)
 
     # Compute average ice thickness
     H̄ = Huginn.avg(H)
@@ -207,8 +209,10 @@ function VJP_λ_∂SIA∂θ_discrete(
     ∇Sx = Huginn.avg_y(dSdx)
     ∇Sy = Huginn.avg_x(dSdy)
 
-    # Compute surface slope
-    ∇S = (∇Sx .^ 2 .+ ∇Sy .^ 2) .^ (1/2)
+    # Compute surface slope, with the same ϵ regularization as Huginn's forward
+    # (`SIA2D!` and the surface velocity): without it the adjoint divides by
+    # zero at flat cells where the forward is regularized.
+    ∇S = (∇Sx .^ 2 .+ ∇Sy .^ 2 .+ params.physical.ϵ) .^ (1/2)
 
     # Compute average ice thickness
     H̄ = Huginn.avg(H)
@@ -297,8 +301,10 @@ function VJP_λ_∂surface_V∂H_discrete(
     ∇Sx = Huginn.avg_y(dSdx)
     ∇Sy = Huginn.avg_x(dSdy)
 
-    # Compute surface slope
-    ∇S = (∇Sx .^ 2 .+ ∇Sy .^ 2) .^ (1/2)
+    # Compute surface slope, with the same ϵ regularization as Huginn's forward
+    # (`SIA2D!` and the surface velocity): without it the adjoint divides by
+    # zero at flat cells where the forward is regularized.
+    ∇S = (∇Sx .^ 2 .+ ∇Sy .^ 2 .+ params.physical.ϵ) .^ (1/2)
 
     # Compute average ice thickness
     H̄ = Huginn.avg(H)
@@ -382,8 +388,10 @@ function VJP_λ_∂surface_V∂θ_discrete(
     ∇Sx = Huginn.avg_y(dSdx)
     ∇Sy = Huginn.avg_x(dSdy)
 
-    # Compute surface slope
-    ∇S = (∇Sx .^ 2 .+ ∇Sy .^ 2) .^ (1/2)
+    # Compute surface slope, with the same ϵ regularization as Huginn's forward
+    # (`SIA2D!` and the surface velocity): without it the adjoint divides by
+    # zero at flat cells where the forward is regularized.
+    ∇S = (∇Sx .^ 2 .+ ∇Sy .^ 2 .+ params.physical.ϵ) .^ (1/2)
 
     # Compute average ice thickness
     H̄ = Huginn.avg(H)
@@ -475,8 +483,10 @@ function VJP_λ_∂SIA∂H_continuous(
     ∇Sx = Huginn.avg_y(dSdx)
     ∇Sy = Huginn.avg_x(dSdy)
 
-    # Compute surface slope
-    ∇S = (∇Sx .^ 2 .+ ∇Sy .^ 2) .^ (1/2)
+    # Compute surface slope, with the same ϵ regularization as Huginn's forward
+    # (`SIA2D!` and the surface velocity): without it the adjoint divides by
+    # zero at flat cells where the forward is regularized.
+    ∇S = (∇Sx .^ 2 .+ ∇Sy .^ 2 .+ params.physical.ϵ) .^ (1/2)
 
     # Compute average ice thickness
     H̄ = Huginn.avg(H)
@@ -618,8 +628,10 @@ function VJP_λ_∂SIA∂θ_continuous(
     @views dSdx_edges = Huginn.diff_x(S[:, 2:(end - 1)]) ./ Δx
     @views dSdy_edges = Huginn.diff_y(S[2:(end - 1), :]) ./ Δy
 
-    # Compute surface slope
-    ∇S = (∇Sx .^ 2 .+ ∇Sy .^ 2) .^ (1/2)
+    # Compute surface slope, with the same ϵ regularization as Huginn's forward
+    # (`SIA2D!` and the surface velocity): without it the adjoint divides by
+    # zero at flat cells where the forward is regularized.
+    ∇S = (∇Sx .^ 2 .+ ∇Sy .^ 2 .+ params.physical.ϵ) .^ (1/2)
 
     # Compute average ice thickness
     H̄ = Huginn.avg(H)

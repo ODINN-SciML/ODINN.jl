@@ -230,8 +230,15 @@ function ∂V_from_H_vjp!(dVx, dVy, H, θ, simulation, t)
 end
 
 # Lets Zygote (SciMLSensitivityAdjoint path) differentiate velocity-based losses.
-function ChainRules.rrule(::typeof(Huginn.V_from_H), simulation::Inversion, H, t, θ)
-    Vx, Vy, V = Huginn.V_from_H(simulation, H, t, θ)
+# Only the `:centered` placement is supported: the Enzyme VJP differentiates
+# `Huginn.surface_V_inplace!`, which has the `:centered` placement built in.
+function ChainRules.rrule(
+        ::typeof(Huginn.V_from_H), simulation::Inversion, H, t, θ;
+        padding_method = :centered
+)
+    padding_method == :centered ||
+        throw(ArgumentError("Only the :centered padding_method is supported by the automatic adjoint, got $(padding_method)."))
+    Vx, Vy, V = Huginn.V_from_H(simulation, H, t, θ; padding_method = padding_method)
     function V_from_H_pullback(Δ)
         if Δ isa ChainRules.AbstractZero
             return (ChainRules.NoTangent(), ChainRules.NoTangent(),
