@@ -156,7 +156,7 @@ hyper = Hyperparameters(
     epochs = [25, 25])
 ```
 
-Adam is robust far from the minimum, since its step does not depend on the size of the gradient.
+Adam uses momentum, which can help it move past small local minima.
 LBFGS then converges faster near the minimum.
 LBFGS only keeps the last steps in memory, while BFGS stores a matrix of size `n × n` for `n` parameters, which is too large for gridded parameters.
 For small problems, like a neural network, `BFGS(initial_stepnorm = 0.001)` can need fewer iterations.
@@ -164,7 +164,7 @@ For small problems, like a neural network, `BFGS(initial_stepnorm = 0.001)` can 
 !!! warning "First step of LBFGS"
 
     At its first iteration, LBFGS has no information about the curvature of the loss, so it tries the step $\theta - \nabla_\theta \mathcal{L}$.
-    When the loss is large, this step is large too, and the forward simulation can blow up.
+    When the local Lipschitz constant of the gradient is too large, the line search can fail to find an update that decreases the loss.
     `InitialStatic(scaled = true)` limits the norm of this trial step to one.
 
 If the forward simulation fails at a point tried by the line search of BFGS or LBFGS, for example because the step was too large, the loss at this point is infinite and the line search takes a shorter step.

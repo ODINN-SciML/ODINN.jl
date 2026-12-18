@@ -99,9 +99,10 @@ function Velocityꜛ(
     iceflow_cache = simulation.cache.iceflow
     (; A, n, p, q) = iceflow_cache
     Γꜛ_no_A = Γꜛ(iceflow_model, iceflow_cache, params; include_A = false)
-    # Sliding is plug flow, so its surface contribution is the depth average: the flux term of
-    # `SIA2D!` divided by H̄, giving `S H̄^(p-q) ∇S^(p-1)`. Deformation is not plug flow and
-    # keeps its own surface-to-average ratio, carried by `Γꜛ`.
+    # Sliding is an additive contribution that doesn't depend on the position in the ice
+    # column's profile, so its surface contribution is the depth average: the flux term of
+    # `SIA2D!` divided by H̄, giving `S H̄^(p-q) ∇S^(p-1)`. Deformation keeps its own
+    # surface-to-average ratio, carried by `Γꜛ`.
     return (
         S(iceflow_model, iceflow_cache, params) .*
         H̄ .^ (p.value .- q.value) .* ∇S .^ (p.value .- 1)

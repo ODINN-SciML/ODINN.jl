@@ -31,18 +31,18 @@ end
 
 Default optimizers of an inversion: Adam, then LBFGS.
 
-Adam is robust far from the minimum, since its step does not depend on the size of the
-gradient. LBFGS then converges faster near the minimum. Its memory grows linearly with the
-number of parameters, while BFGS stores an `n × n` matrix, which is too large for gridded
-parameters. For small problems, like a neural network, `BFGS(initial_stepnorm = 0.001)` can
-need fewer iterations.
+Adam uses momentum, which can help it move past small local minima. LBFGS then converges
+faster near the minimum. Its memory grows linearly with the number of parameters, while BFGS
+stores an `n × n` matrix, which is too large for gridded parameters. For small problems,
+like a neural network, `BFGS(initial_stepnorm = 0.001)` can need fewer iterations.
 
 At its first iteration, LBFGS has no curvature information yet and tries the step `θ - g`.
-When the loss is large, this step is large too and the forward solve can blow up.
-`InitialStatic(scaled = true)` caps the norm of the first trial step of each line search to
-one, and the backtracking can only make it shorter. So no step of LBFGS is longer than one in
-the norm of `θ`, in all the iterations. With a large loss, the default LBFGS can crash at its
-first iteration, while this one converges.
+When the local Lipschitz constant of the gradient is too large, the line search can fail to
+find an update that decreases the loss. `InitialStatic(scaled = true)` caps the norm of the
+first trial step of each line search to one, and the backtracking can only make it shorter.
+So no step of LBFGS is longer than one in the norm of `θ`, in all the iterations. With a
+large loss, the first step of the default LBFGS is far too long; this one starts with a
+step of length one and converges.
 """
 function default_optimizer()
     [

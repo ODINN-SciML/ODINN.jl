@@ -18,7 +18,7 @@ It is defined as a SciMLStructure and it contains the inversion structure and th
   - `simulation::FI`: Inversion instance.
   - `θ::CA`: ComponentArray that contains the parameters used to differentiate the iceflow.
 
-!!! warning "This binder is solver-facing only"
+!!! warning "This binder should be exposed to the solver only"
 
     The binder is given to `solve` as `p`, and the laws read `container.θ` inside the RHS.
     Anywhere after the solve, take θ (and the simulation) as explicit arguments instead.
