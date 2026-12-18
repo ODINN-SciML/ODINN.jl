@@ -28,6 +28,7 @@ mutable struct UDEparameters{
     empirical_loss_function::LOSS
     target::TGT
     initial_condition_filter::IC
+    catch_forward_failures::Bool
 end
 
 function Base.:(==)(a::UDEparameters, b::UDEparameters)
@@ -36,7 +37,8 @@ function Base.:(==)(a::UDEparameters, b::UDEparameters)
         a.optimization_method == b.optimization_method &&
         a.empirical_loss_function == b.empirical_loss_function &&
         a.target == b.target &&
-        a.initial_condition_filter == b.initial_condition_filter
+        a.initial_condition_filter == b.initial_condition_filter &&
+        a.catch_forward_failures == b.catch_forward_failures
 end
 
 """
@@ -52,6 +54,7 @@ Create a `UDEparameters` object for configuring the sensitivity analysis and opt
   - `optimization_method::String`: The optimization method to use. Must be either `"AD+AD"` or `"AD+Diff"`. Defaults to `"AD+AD"`.
   - `empirical_loss_function::AbstractLoss`: The loss function to use for optimization. Defaults to `LossH()`.
   - `target::Union{Symbol, Nothing}`: The target variable for optimization. Defaults to `:A`.
+  - `catch_forward_failures::Bool`: Whether a failed forward at a trial point of the line search returns an infinite loss and a `NaN` gradient instead of raising, so BFGS and LBFGS backtrack instead of stopping. Only two specific errors count as a failed forward (see `loss_or_inf`). Defaults to `true`.
 
 # Returns
 
@@ -73,7 +76,8 @@ function UDEparameters(;
         optimization_method::String = "AD+AD",
         empirical_loss_function::AbstractLoss = MultiLoss(losses = (LossH(),), λs = (1.0,)),
         target::Union{Symbol, Nothing} = :A,
-        initial_condition_filter::Union{Symbol, Nothing} = :identity
+        initial_condition_filter::Union{Symbol, Nothing} = :identity,
+        catch_forward_failures::Bool = true
 ) where {ADJ <: AbstractAdjointMethod}
 
     # Verify that the optimization method is correct
@@ -83,7 +87,7 @@ function UDEparameters(;
     UDE_parameters = UDEparameters{typeof(sensealg), typeof(optim_autoAD), typeof(grad),
         typeof(empirical_loss_function), typeof(target), typeof(initial_condition_filter)}(
         sensealg, optim_autoAD, grad, optimization_method,
-        empirical_loss_function, target, initial_condition_filter
+        empirical_loss_function, target, initial_condition_filter, catch_forward_failures
     )
 
     return UDE_parameters

@@ -48,7 +48,7 @@ There are very simple types which are agnostic to the nature of the variables wh
   - `L2Sum`: $L^2$ sum of the error inside the glacier.
   - `LogSum`: Logarithmic sum of the ratio between ice surface velocities (see [morlighem_inversion_2013](@cite)).
 
-#### Time integrated loss functions
+#### Observation loss functions
 
 These simple loss functions which define very simple operations are used in more complex loss functions:
 
@@ -56,20 +56,26 @@ These simple loss functions which define very simple operations are used in more
   - `LossV`: Loss function over the ice surface velocity only.
   - `LossHV`: Loss function over both the ice thickness and ice surface velocity, which is an alternative to `MultiLoss`.
 
-The loss function for the ice thickness $H$ (similar for ice surface velocity $V$) is mathematically defined as:
+`LossHV` and `MultiLoss` can both hold thickness and velocity observations at the same time.
+The weighting is chosen per kind of observation, not per loss: a composite loss answers two separate questions, the weighting of the thickness observations and the weighting of the velocity observations.
+For example a `LossHV` can weight its thickness surveys with `:time_span` and its single velocity map with `:uniform`.
+Several terms may share the weighting of the same kind, but two different weightings for the same kind of observations is an error.
+Use `LossHV` for the common pair of one thickness loss and one velocity loss with a `scaling` factor between the two terms, and `MultiLoss` for any other combination, each term with its weight $\lambda$.
+
+The loss function for the ice thickness $H$ (similar for ice surface velocity $V$) is a weighted sum over the observation times:
 
 ```math
 \mathcal{L}(\theta)
 =
-\int_{t\in\mathcal{T}} \int_{x\in\Omega} \ell(\hat H(x, t; \theta), \theta) \,\mathrm{d}t \mathrm{d}\Omega
+\sum_{t_o} w_o \int_{x\in\Omega} \ell(\hat H(x, t_o; \theta), \theta) \,\mathrm{d}\Omega
 ```
 
-where $\Omega\subset\mathbb{R}^2$ defines the spatial domain where we evaluate the loss (usually this corresponds to areas within the glacier that are at least at a given distance from the borders) and $\mathcal{T}$ is the simulation time window.
+where $\Omega\subset\mathbb{R}^2$ defines the spatial domain where we evaluate the loss (usually this corresponds to areas within the glacier that are at least at a given distance from the borders), the sum runs over the observation times $t_o$ of the thickness surveys, and $w_o$ is the weight of each observation (see the paragraph on the observation weighting below).
 The term $\ell(\hat H(x, t; \theta), \theta)$ is the point evaluated loss function.
 In the case of the $L^2$ loss, we simply have
 
 ```math
-\ell(\hat H(x, t; \theta), \theta) = \left(\hat H(t, x) - H(t, x)\right)^2.
+\ell(\hat H(x, t_o; \theta), \theta) = \left(\hat H(t_o, x) - H(t_o, x)\right)^2.
 ```
 
 In the formula above, $\hat H$ and $H$ are written as continuous variables, function of both space and time.
@@ -87,6 +93,11 @@ For this setting, the empirical error term can be defined as
 ```
 
 with $\hat H(t_j,x_j)$ the predicted ice thickness at time $t_j$ and on the node of the simulation grid $x_j$.
+
+By default every observation time counts once (`weighting = :uniform`), so the loss is a plain sum over the observation times. This suits a few surveys or one velocity map.
+With `LossH(weighting = :time_span)` (same for `LossV`), each observation time counts as much as the time it covers: half of the time to the previous observation plus half of the time to the next one. The first and the last observations also cover the time to the start and to the end of the simulation.
+Use it for dense time series, for example many velocity maps in the same year, so that they do not dominate the loss.
+See `observation_weights` for the details.
 
 #### Time aggregated loss functions
 
@@ -134,6 +145,41 @@ Regularizations rely on simple losses which are agnostic to the nature of the va
 The following simple losses are implemented, and the regularizations described above are built on top of them:
 
   - `TikhonovRegularization`: Very common in geophysical inversion. Given an linear operator $A$, this is given by the value of $\| A(S) \|_2^2$, where $S$ is some state variable (e.g., the ice thickness or ice surface velocity). Default choice in ODINN is the Laplacian operator $\nabla^2$.
+
+## Optimizers
+
+The optimizer is set in `Hyperparameters`. It can be one optimizer, or a vector of optimizers used one after the other, with one number of epochs for each of them.
+By default, ODINN uses Adam and then LBFGS, for 25 epochs each:
+
+```julia
+hyper = Hyperparameters(
+    optimizer = [
+        ODINN.Adam(0.01),
+        ODINN.LBFGS(
+            alphaguess = ODINN.LineSearches.InitialStatic(alpha = 1.0, scaled = true),
+            linesearch = ODINN.LineSearches.BackTracking(iterations = 5))
+    ],
+    epochs = [25, 25])
+```
+
+Adam uses momentum, which can help it move past small local minima.
+LBFGS then converges faster near the minimum.
+LBFGS only keeps the last steps in memory, while BFGS stores a matrix of size `n × n` for `n` parameters, which is too large for gridded parameters.
+For small problems, like a neural network, `BFGS(initial_stepnorm = 0.001)` can need fewer iterations.
+
+!!! warning "First step of LBFGS"
+
+    At its first iteration, LBFGS has no information about the curvature of the loss, so it tries the step $\theta - \nabla_\theta \mathcal{L}$.
+    When the local Lipschitz constant of the gradient is too large, the line search can fail to find an update that decreases the loss.
+    `InitialStatic(scaled = true)` limits the norm of this trial step to one.
+
+If the forward simulation fails at a point tried by the line search of BFGS or LBFGS, for example because the step was too large, the loss at this point is infinite and the line search takes a shorter step.
+The gradient works the same way: it is filled with `NaN` when the forward fails at a point where the line search tries the value and the gradient together (HagerZhang, the line search of a bare `LBFGS()`).
+Only two errors count as a failed forward: the mass balance elevation lookup (`Muninn.ElevationOutOfRange`) and the return code of the solver (`IceflowSolverFailure`).
+Any other error stops the training, because it is a bug and not a failed trial point.
+The first evaluation of the training is also never caught, so a setup problem shows its real cause.
+`catch_forward_failures = false` in `UDEparameters` turns the whole mechanism off.
+Adam has no line search, so in this case it stops with the error of the simulation.
 
 ## Logging
 
