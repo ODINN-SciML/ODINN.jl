@@ -38,7 +38,7 @@ For the SIA2D equation, the iceflow equations can be written as
 ```
 
 where $D$ is a diffusivity term (see [cuffey_physics_2010](@cite) for more information).
-Given a loss function $L(\theta)$ (see the [Optimization](./optimization.md) section), the adjoint variable $\lambda$ is defined as the solution of the following partial differential equation:
+The loss is a weighted sum over the observations (see the [Optimization](./optimization.md) section): thickness surveys and velocity maps, each weighted by the time it stands for (`:time_span`), or all with the same weight (`:uniform`). The time-aggregated losses (`LossDhdt`, `LossAvgV`) enter in the same way, through several jumps inside their time window. Between observations, the adjoint variable $\lambda$ is the solution of the following partial differential equation:
 
 ```math
     \frac{\partial \lambda}{\partial t}
@@ -47,10 +47,17 @@ Given a loss function $L(\theta)$ (see the [Optimization](./optimization.md) sec
     + \frac{\partial D}{\partial H} \nabla S \cdot \nabla \lambda
     - \nabla \cdot \left( \frac{\partial D}{\partial (\nabla H)} \nabla S \cdot \nabla \lambda \right)
     - \frac{\partial \dot m}{\partial H} \lambda
-    - \frac{\partial \ell}{\partial H}
 ```
 
 with final condition $\lambda(x,y,t_1) = 0$ and $\lambda |_{\partial \Omega} \equiv 0$.
+
+The loss does not appear in the equation: each observation enters as a jump of $\lambda$ at its observation time $t_o$,
+
+```math
+    \lambda(t_o^-) = \lambda(t_o^+) + w_o \frac{\partial \ell_o}{\partial H}
+```
+
+where $\ell_o$ is the loss of the whole observation, the integral over the glacier of the pointwise loss $\ell$ defined in the [Optimization](./optimization.md) page, and $w_o$ its weight. An observation exactly at $t_1$ is added to the final condition, and an observation exactly at $t_0$ is what the gradient of a trained initial condition reads. The reverse solve applies the jumps with callbacks at the observation times.
 
 The mass balance term $\dot m$ is a source term of the forward equation, so its sensitivity
 enters the adjoint the same way any other term of the right hand side does. It is *local*:
@@ -72,8 +79,10 @@ The gradient of the loss function $L(\theta)$ with respect to the parameter $\th
     - \iint
     \frac{\partial D}{\partial \theta_i} \nabla S \cdot \nabla \lambda\, \mathrm{d}t\, \mathrm{d}\Omega
     +
-    \iint \frac{\partial \ell}{\partial \theta_i}\, \mathrm{d}t\, \mathrm{d}\Omega
+    \sum_o w_o \frac{\partial \ell_o}{\partial \theta_i}
 ```
+
+The first term carries the sensitivity of the whole trajectory through $\lambda$, and is integrated in time (with a Gauss quadrature for the `ContinuousAdjoint`, see below). The second term is a sum over the observation times, not a time integral: parts of the loss read the parameters directly, for example the law inside the surface velocity, and each term is added once with its weight.
 
 The integration of the adjoint equation can be performed using the discrete adjoint (discretize-then-differentiate) or the continuous adjoint (differentiate-then-discretize).
 Both types of adjoints are implemented as an `AbstractAdjointMethod`:
