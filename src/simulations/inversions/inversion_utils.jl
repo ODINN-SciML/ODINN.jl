@@ -136,21 +136,45 @@ function train_UDE!(
     end
 
     # Simplify API for optimization problem and include data loaded in argument for minibatch
-    # The line search of BFGS and LBFGS can try a point where the forward simulation fails
-    loss_function(_θ, _simulation) = loss_or_inf(
-        loss_iceflow_transient, _θ, only(_simulation.data), pmap)
+    # The line search of BFGS and LBFGS can try a point where the forward simulation fails:
+    # return an infinite loss there (and a NaN gradient below) so the line search backtracks.
+    # The first evaluation is never guarded, so a setup error shows its real cause.
+    catch_failures = simulation.parameters.UDE.catch_forward_failures
+    first_evaluation = Ref(true)
+    loss_function(_θ,
+        _simulation) = begin
+        is_first = first_evaluation[]
+        first_evaluation[] = false
+        loss_or_inf(loss_iceflow_transient, _θ, only(_simulation.data), pmap;
+            first_evaluation = is_first, catch_forward_failures = catch_failures)
+    end
 
     if isa(simulation.parameters.UDE.grad, SciMLSensitivityAdjoint)
         @assert simulation.parameters.UDE.optim_autoAD == Optimization.AutoZygote() "For the moment only Zygote is supported for the differentiation of the loss function but params.UDE.optim_autoAD = $(simulation.parameters.UDE.optim_autoAD)."
     else
         @info "Optimizing with custom $(typeof(simulation.parameters.UDE.grad)) method"
     end
-    loss_function_grad!(_dθ, _θ, _simulation) =
-        if isa(simulation.parameters.UDE.grad, SciMLSensitivityAdjoint)
-            grad_loss_iceflow!(_dθ, _θ, only(_simulation), pmap)
-        else
-            SIA2D_grad!(_dθ, _θ, only(_simulation))
+    function loss_function_grad!(_dθ, _θ, _simulation)
+        try
+            if isa(simulation.parameters.UDE.grad, SciMLSensitivityAdjoint)
+                grad_loss_iceflow!(_dθ, _θ, only(_simulation), pmap)
+            else
+                SIA2D_grad!(_dθ, _θ, only(_simulation))
+            end
+        catch err
+            # A line search that evaluates value and gradient together (HagerZhang,
+            # the default of a bare LBFGS()) tries the gradient at bad points too:
+            # give it NaN so the step shrinks, like the infinite loss above.
+            ex = root_exception(err)
+            if (catch_failures && !first_evaluation[]) &&
+               (ex isa Muninn.ElevationOutOfRange || ex isa IceflowSolverFailure)
+                @warn "The forward simulation failed in the gradient, filling it with NaN: $(sprint(showerror, ex))" maxlog=5
+                fill!(_dθ, NaN)
+            else
+                rethrow()
+            end
         end
+    end
     optf = OptimizationFunction(loss_function, NoAD(), grad = loss_function_grad!)
 
     optprob = OptimizationProblem(optf, θ, simulation_train_loader)
@@ -311,21 +335,54 @@ root_exception(e::RemoteException) = root_exception(e.captured)
 root_exception(e::CapturedException) = root_exception(e.ex)
 
 """
-    loss_or_inf(loss, args...)
+    IceflowSolverFailure(retcode)
+
+The forward ice flow ODE solve did not succeed. Carries the return code of the solver.
+"""
+struct IceflowSolverFailure <: Exception
+    retcode::Any
+end
+function Base.showerror(io::IO, e::IceflowSolverFailure)
+    print(io,
+        "IceflowSolverFailure: the forward ice flow solve did not succeed, return code is \"$(e.retcode)\"")
+end
+
+"""
+    AdjointSolverFailure(retcode)
+
+The reverse (adjoint) ODE solve did not succeed. Carries the return code of the solver.
+Unlike a failed forward solve, this is always an error: the training stops with it.
+"""
+struct AdjointSolverFailure <: Exception
+    retcode::Any
+end
+function Base.showerror(io::IO, e::AdjointSolverFailure)
+    print(io,
+        "AdjointSolverFailure: the reverse ice flow solve did not succeed, return code is \"$(e.retcode)\"")
+end
+
+"""
+    loss_or_inf(loss, args...; first_evaluation = false, catch_forward_failures = true)
 
 Call `loss(args...)` and return `Inf` if the forward simulation fails.
 
-A trial point that is too far can make the solver fail: `DomainError` from the mass balance
-lookup, or the return code of the solver. With an infinite loss, the line search of BFGS and
-LBFGS takes a shorter step instead of stopping the inversion. Other errors are not caught.
+Only two errors count as a failed forward: `Muninn.ElevationOutOfRange` from the mass balance
+elevation lookup (also thrown when a diverged run produces NaN surfaces), and
+`IceflowSolverFailure` when the forward solve returns an error code. Any other error rethrows
+untouched: it is a bug, not a failed trial point.
+
+With an infinite loss, the line search of BFGS and LBFGS takes a shorter step instead of
+stopping the inversion. `first_evaluation = true` rethrows as well: a setup problem (for
+example an elevation range too narrow) must show its real cause, not an infinite loss.
+`catch_forward_failures = false` disables the mechanism entirely.
 """
-function loss_or_inf(loss, args...)
+function loss_or_inf(loss, args...; first_evaluation = false, catch_forward_failures = true)
+    (catch_forward_failures && !first_evaluation) || return loss(args...)
     try
         return loss(args...)
     catch err
         ex = root_exception(err)
-        failed = ex isa DomainError ||
-                 (ex isa AssertionError && occursin("iceflow solver", ex.msg))
+        failed = ex isa Muninn.ElevationOutOfRange || ex isa IceflowSolverFailure
         failed || rethrow()
         @warn "The forward simulation failed, using an infinite loss: $(sprint(showerror, ex))" maxlog=5
         return Inf
@@ -622,7 +679,8 @@ function simulate_iceflow_UDE!(
         tstops = solver_tstops,
         step_kw...
     )
-    @assert iceflow_sol.retcode==ReturnCode.Success "There was an error in the iceflow solver. Returned code is \"$(iceflow_sol.retcode)\""
+    iceflow_sol.retcode == ReturnCode.Success ||
+        throw(IceflowSolverFailure(iceflow_sol.retcode))
 
     return iceflow_sol
 end

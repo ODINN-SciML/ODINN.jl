@@ -543,21 +543,33 @@ shorter step. Other errors must not be hidden. The loss below fails far from the
 the forward simulation does when the first step of LBFGS is too large.
 """
 function test_loss_or_inf()
-    solver_error = AssertionError("There was an error in the iceflow solver. Returned code is \"Unstable\"")
-    @test isinf(ODINN.loss_or_inf(θ -> throw(DomainError(θ, "out of range")), 1.0))
+    solver_error = ODINN.IceflowSolverFailure("Unstable")
+    # A failed forward gives an infinite loss: the MB elevation lookup or the solver code
+    @test isinf(ODINN.loss_or_inf(θ -> throw(Muninn.ElevationOutOfRange("out of range")), 1.0))
     @test isinf(ODINN.loss_or_inf(θ -> throw(solver_error), 1.0))
+    # A failed reverse solve is always an error, it must not be caught
+    @test_throws ODINN.AdjointSolverFailure ODINN.loss_or_inf(
+        θ -> throw(ODINN.AdjointSolverFailure("Unstable")), 1.0)
     # `pmap` wraps the error in a `CapturedException`, also when it runs in the main process
-    @test isinf(ODINN.loss_or_inf(θ -> ODINN.pmap(x -> throw(DomainError(x, "diverged")), [θ]), 1.0))
+    @test isinf(ODINN.loss_or_inf(
+        θ -> ODINN.pmap(x -> throw(Muninn.ElevationOutOfRange("diverged")), [θ]), 1.0))
+    # Any other error is a bug and must not be hidden
+    @test_throws DomainError ODINN.loss_or_inf(θ -> throw(DomainError(θ, "diverged")), 1.0)
     @test_throws CapturedException ODINN.loss_or_inf(
         θ -> ODINN.pmap(x -> x + nothing, [θ]), 1.0)
     @test_throws MethodError ODINN.loss_or_inf(θ -> θ + nothing, 1.0)
     @test_throws AssertionError ODINN.loss_or_inf(θ -> @assert(false, "other"), 1.0)
+    # The kill switch and the first evaluation rethrow even the failures of the forward
+    @test_throws ODINN.IceflowSolverFailure ODINN.loss_or_inf(
+        θ -> throw(solver_error), 1.0; catch_forward_failures = false)
+    @test_throws ODINN.IceflowSolverFailure ODINN.loss_or_inf(
+        θ -> throw(solver_error), 1.0; first_evaluation = true)
 
-    f(x) = any(abs.(x) .> 5) ? throw(DomainError(x, "diverged")) : 1e3 * sum(abs2, x .- 1)
+    f(x) = any(abs.(x) .> 5) ? throw(solver_error) : 1e3 * sum(abs2, x .- 1)
     g!(G, x) = (G .= 2e3 .* (x .- 1))
     optimizer = Optim.LBFGS(linesearch = ODINN.LineSearches.BackTracking())
     # The first step, x - g, is at 2000, so without the `Inf` the optimization fails
-    @test_throws DomainError Optim.optimize(f, g!, zeros(2), optimizer)
+    @test_throws ODINN.IceflowSolverFailure Optim.optimize(f, g!, zeros(2), optimizer)
     res = Optim.optimize(x -> ODINN.loss_or_inf(f, x), g!, zeros(2), optimizer)
     @test Optim.minimum(res) < 1e-8
     @test Optim.minimizer(res) ≈ ones(2) atol = 1e-4

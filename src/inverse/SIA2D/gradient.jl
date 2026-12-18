@@ -425,7 +425,8 @@ function SIA2D_grad_batch!(θ, simulation::Inversion)
                 abstol = simulation.parameters.UDE.grad.abstol,
                 maxiters = simulation.parameters.solver.maxiters
             )
-            @assert sol_rev.retcode == ReturnCode.Success "There was an error in the iceflow solver. Returned code is \"$(sol_rev.retcode)\""
+            sol_rev.retcode == ReturnCode.Success ||
+                throw(AdjointSolverFailure(sol_rev.retcode))
 
             ### Numerical integration using quadrature of ∫ λᵀ ∂f/∂θ dt
             if typeof(simulation.parameters.UDE.grad.VJP_method) <:
