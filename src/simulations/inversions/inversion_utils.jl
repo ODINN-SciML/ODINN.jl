@@ -517,7 +517,7 @@ function batch_loss_iceflow_transient(
     Vy_ref = useVelocity ? glacier.velocityData.vy : nothing
 
     # Weight of each observation, provided to the loss as a named tuple with one vector per term
-    Δt_HV = observation_weights(
+    Δt_HV = @ignore_derivatives observation_weights(
         loss_function, tH_ref, tV_ref, simulation.parameters.simulation.tspan)
 
     if useThickness
