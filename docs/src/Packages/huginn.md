@@ -68,7 +68,7 @@ There are two distinct RHS functions: **`SIA2D!`** is the PDE kernel (signature 
 
 ## Surface velocity and sliding
 
-The surface velocity of the SIA (`surface_V`) includes the sliding term of the flux (plug flow) when `C > 0`, and it is given on the grid of `H`. A velocity loss then depends on `C`.
+The surface velocity of the SIA (`surface_V`) includes the sliding term of the flux when `C > 0`, and it is given on the grid of `H`. The sliding velocity is the sliding flux divided by the ice thickness: the whole column slides at the same speed, like a plug, instead of shearing like the deformation term. A velocity loss then depends on `C`.
 
 `sliding_scale(A, H)` gives the value of `C` where sliding and deformation have the same flux, which is useful to choose the bound and the regularization of a `C` inversion. `velocity_split` and `sliding_fraction` give the sliding and deformation parts of the velocity of a simulation, to see how much of the flow is sliding.
 
