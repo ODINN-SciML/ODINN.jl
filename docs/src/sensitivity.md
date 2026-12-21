@@ -38,7 +38,7 @@ For the SIA2D equation, the iceflow equations can be written as
 ```
 
 where $D$ is a diffusivity term (see [cuffey_physics_2010](@cite) for more information).
-Given a loss function $L(\theta)$ (see the [Optimization](./optimization.md) section), the adjoint variable $\lambda$ is defined as the solution of the following partial differential equation:
+The loss is a weighted sum over the observations (see the [Optimization](./optimization.md) section): thickness surveys and velocity maps, each weighted by the time it stands for (`:time_span`), or all with the same weight (`:uniform`). The time-aggregated losses (`LossDhdt`, `LossAvgV`) enter in the same way, through several jumps inside their time window. Between observations, the adjoint variable $\lambda$ is the solution of the following partial differential equation:
 
 ```math
     \frac{\partial \lambda}{\partial t}
@@ -47,10 +47,17 @@ Given a loss function $L(\theta)$ (see the [Optimization](./optimization.md) sec
     + \frac{\partial D}{\partial H} \nabla S \cdot \nabla \lambda
     - \nabla \cdot \left( \frac{\partial D}{\partial (\nabla H)} \nabla S \cdot \nabla \lambda \right)
     - \frac{\partial \dot m}{\partial H} \lambda
-    - \frac{\partial \ell}{\partial H}
 ```
 
 with final condition $\lambda(x,y,t_1) = 0$ and $\lambda |_{\partial \Omega} \equiv 0$.
+
+The loss does not appear in the equation: each observation enters as a jump of $\lambda$ at its observation time $t_o$,
+
+```math
+    \lambda(t_o^-) = \lambda(t_o^+) + w_o \frac{\partial \ell_o}{\partial H}
+```
+
+where $\ell_o$ is the loss of the whole observation, the integral over the glacier of the pointwise loss $\ell$ defined in the [Optimization](./optimization.md) page, and $w_o$ its weight. An observation exactly at $t_1$ is added to the final condition, and an observation exactly at $t_0$ is what the gradient of a trained initial condition reads. The reverse solve applies the jumps with callbacks at the observation times.
 
 The mass balance term $\dot m$ is a source term of the forward equation, so its sensitivity
 enters the adjoint the same way any other term of the right hand side does. It is *local*:
@@ -72,8 +79,10 @@ The gradient of the loss function $L(\theta)$ with respect to the parameter $\th
     - \iint
     \frac{\partial D}{\partial \theta_i} \nabla S \cdot \nabla \lambda\, \mathrm{d}t\, \mathrm{d}\Omega
     +
-    \iint \frac{\partial \ell}{\partial \theta_i}\, \mathrm{d}t\, \mathrm{d}\Omega
+    \sum_o w_o \frac{\partial \ell_o}{\partial \theta_i}
 ```
+
+The first term carries the sensitivity of the whole trajectory through $\lambda$, and is integrated in time (with a Gauss quadrature for the `ContinuousAdjoint`, see below). The second term is a sum over the observation times, not a time integral: parts of the loss read the parameters directly, for example the law inside the surface velocity, and each term is added once with its weight.
 
 The integration of the adjoint equation can be performed using the discrete adjoint (discretize-then-differentiate) or the continuous adjoint (differentiate-then-discretize).
 Both types of adjoints are implemented as an `AbstractAdjointMethod`:
@@ -126,6 +135,7 @@ Here, we compile the main considerations and things that need to be taken into a
   - **No closures are used to provide the `Simulation` object to the iceflow equation**. The [SciMLStructures.jl](https://github.com/SciML/SciMLStructures.jl) package has been especially implemented for this use case where one wants to provide both a vector of parameters to optimize, and a complex struct. This struct is designed to store some intermediate results through a cache and simulation parameters that are used to store physical quantities. The documentation provides [an example of how to implement the interface](https://sciml.github.io/SciMLStructures.jl/stable/example/). Special attention should be given to the definition of the `replace` function which should deepcopy the whole struct and zero the fields that are not used to differentiate parameters.
   - **At the loss function level, all the operations need to be out-of-place** as [`Zygote.jl`](https://fluxml.ai/Zygote.jl/stable/) is used to differentiate this part of the computational graph. This means for example that one cannot affect the `results` in `simulation` and this has to be done outside of the functions that are called by `Zygote.gradient`. The error raised in case an in-place affectation is done is rather explicit.
   - Parts of the computational graph are not needed to compute the true gradient and they can be bypassed thanks to the `@ignore_derivatives` macro. This is the case for example of the reference ice thickness.
+  - **The loss must not read `θ` or the simulation from the `InversionBinder`**. The binder is what the solver receives as parameters `p`. If the loss also reads `θ` or the simulation from it, Zygote adds gradient into the binder from two sides and the gradient through the ODE is lost, without any error. Give `θ` and the simulation to the loss as separate arguments.
 
 ## Configuring gradient computation via `UDEparameters`
 
@@ -170,6 +180,10 @@ sensealg = QuadratureAdjoint(autojacvec = SciMLSensitivity.EnzymeVJP())
 # numerically unstable for the SIA; not recommended in practice.
 sensealg = BacksolveAdjoint(autojacvec = SciMLSensitivity.EnzymeVJP())
 ```
+
+!!! warning "Use a stabilized solver"
+
+    With `InterpolatingAdjoint`, the backward solve is not stable with `RDPK3Sp35` for the SIA. The gradient can then have the wrong sign, while its norm looks normal and there are no NaNs. Use `ROCK2()` or `ROCK4()` as `solver` in `SolverParameters`.
 
 ### Layer 3 — `optim_autoAD`: outer AD signal
 
@@ -221,3 +235,5 @@ ratio, angle, relerr, (dθ, dθ_FD) = grad_finite_diff(simulation)
 ```
 
 which returns respectively the ratio (normalized to zero), angle (normalized to zero) and relative error between the gradient obtained through the adjoint `dθ` and the one obtained with finite differences `dθ_FD`.
+
+With `ROCK2` or `ROCK4`, set `supply_eigen_est = true` and a fixed time step (`adaptive = false`) in `SolverParameters` before such a check. Otherwise the solver can change its number of stages between two close values of `θ`, which adds noise to the loss and makes the finite differences wrong (see `Huginn.with_eigen_est`).
