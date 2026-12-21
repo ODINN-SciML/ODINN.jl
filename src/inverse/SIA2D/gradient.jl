@@ -120,6 +120,7 @@ function SIA2D_grad_batch!(θ, simulation::Inversion)
             # Adjoint setup
             # Define empty object to store adjoint in reverse mode
             λ = [zero(result.B) for _ in 1:k]
+            λ₀ = zero(result.B)
 
             res_backward_loss = map(1:k) do j
                 tj = t[j]
@@ -225,6 +226,9 @@ function SIA2D_grad_batch!(θ, simulation::Inversion)
 
                     ### Contribution to the loss
                     dLdθ .+= Δt[j - 1] * λ_∂f∂θ
+                elseif haskey(θ, :IC)
+                    # λ[begin] is the adjoint at the second time step, one more step gives the one at H₀
+                    λ₀ .= λ[j] .+ Δt[j] * λ_∂f∂H .+ something(∂ℓ∂H, 0.0)
                 end
                 # For ∂ℓ∂θ, time discretization is already included in the loss, so no need to multiply by Δt
                 dLdθ .+= something(∂ℓ∂θ, 0.0)
@@ -241,7 +245,6 @@ function SIA2D_grad_batch!(θ, simulation::Inversion)
                 @warn "DiscreteAdjoint initial-condition (H₀) gradients are unreliable \
                     for the stiff SIA at practical time steps and may be unstable; \
                     prefer ContinuousAdjoint for initial-condition inversion." maxlog=1
-                λ₀ = λ[begin]
                 s₀ = evaluate_∂H₀(
                     θ,
                     glacier,
