@@ -68,8 +68,15 @@ method and finite-difference schemes, and compares them using diagnostic metrics
   - `loss`: Loss function to evaluate, such as `LossH()` (height-based) or `LossV()` (velocity-based).
   - `train_initial_conditions::Bool`: Whether to include glacier initial conditions as trainable parameters.
   - `multiglacier::Bool`: Whether to run the test on multiple glaciers.
-  - `glacier_window::Bool`: If `true`, the last glacier has its own time window, which starts on its third observation. The observations before are outside its window.
-  - `window_offset`: With `glacier_window`, the window starts this many years after the third observation. A value that is not a multiple of the mass balance step makes the window a non-whole number of steps, as when a run starts on a survey: the last mass balance window ends after the end of the run.
+  - `glacier_window::Bool`: If `true`, the test reproduces a glacier whose data starts later than the
+    study period: the ground truth is generated over the full time span, then the last glacier of the
+    batch is only simulated on its own window, which starts on its third observation. The two earlier
+    observations stay in the data but fall outside the window, so they must be dropped from the loss
+    instead of being used. The other glaciers keep the full window, so one batch mixes both cases.
+  - `window_offset`: With `glacier_window`, the window starts this many years after the third
+    observation. Real surveys fall on arbitrary dates, so the window usually is not a whole number
+    of mass balance steps: the last mass balance window ends after the end of the run. A value that
+    is not a multiple of the mass balance step covers that case.
   - `single_survey::Bool`: If `true`, the first glacier keeps only one thickness observation, in the middle of the time window.
   - `C₀`: Initial `glacier.C` of all the glaciers, set after the ground truth is generated. With `nothing`, `C = 0`, and a gridded `C` starts in the flat part of its `tanh` map, where its gradient is tiny. Use a value inside `(0, maxC)` to test `C`.
   - `use_MB::Bool`: Whether to include a mass balance model (MB) during training/testing.
