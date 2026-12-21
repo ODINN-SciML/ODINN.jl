@@ -30,3 +30,10 @@ Zygote = "e88e6eb3-aa80-5325-afca-941959d7151f"
 
 [sources]
 ODINN = {path = "../.."}
+
+[compat]
+# EnzymeCore 0.8.27 removed `has_easy_rule`, which DiffEqBase still calls in its
+# Enzyme extension, so fresher versions fail at precompile. Pin to the last
+# working pair and remove when DiffEqBase catches up.
+Enzyme = "=0.13.216"
+EnzymeCore = "=0.8.26"
