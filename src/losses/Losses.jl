@@ -504,18 +504,26 @@ Weight of each observation in the loss, for observations at times `t_obs`.
   - `:uniform`: every observation counts once, wherever it is in time. This is the right
     choice for sparse observations, such as a few thickness surveys or one velocity map.
   - `:time_span`: each observation is weighted by the part of `tspan` it stands for: the
-    time closer to it than to any other observation. The first and the last observations
-    also cover the time to the start and to the end of the simulation. The loss then
-    approximates an integral over time, and a burst of close observations doesn't dominate.
-    This is meant for dense time series.
+    time closer to it than to any other observation inside `tspan` (the observations
+    outside `tspan` get no weight). The first and the last observations also cover the time
+    to the start and to the end of the simulation. The loss then approximates an integral
+    over time, and a burst of close observations doesn't dominate. This is meant for dense
+    time series.
 """
 function observation_weights(weighting::Symbol, t_obs, tspan)
     if weighting == :uniform
         return ones(Sleipnir.Float, length(t_obs))
     elseif weighting == :time_span
-        isempty(t_obs) && return Sleipnir.Float[]
-        midpoints = (t_obs[begin:(end - 1)] .+ t_obs[(begin + 1):end]) ./ 2
-        return diff(clamp.(vcat(tspan[1], midpoints, tspan[2]), tspan[1], tspan[2]))
+        # Only the observations inside the window are used by the loss, but the weights are
+        # indexed like all of `t_obs`: share the window between the inside observations only,
+        # so the observations outside do not take away the time they would cover.
+        inside = findall(t -> tspan[1] <= t <= tspan[2], t_obs)
+        isempty(inside) && return zeros(Sleipnir.Float, length(t_obs))
+        t_inside = t_obs[inside]
+        midpoints = (t_inside[begin:(end - 1)] .+ t_inside[(begin + 1):end]) ./ 2
+        weights = zeros(Sleipnir.Float, length(t_obs))
+        weights[inside] .= diff(vcat(tspan[1], midpoints, tspan[2]))
+        return weights
     else
         throw(ArgumentError("Unknown weighting $(weighting). Use :uniform or :time_span."))
     end
