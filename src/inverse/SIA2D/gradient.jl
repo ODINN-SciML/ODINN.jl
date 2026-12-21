@@ -228,7 +228,7 @@ function SIA2D_grad_batch!(θ, simulation::Inversion)
 
                     ### Contribution to the loss
                     dLdθ .+= Δt[j - 1] * λ_∂f∂θ
-                elseif haskey(θ, :IC)
+                elseif haskey(θ, :IC) && j==1
                     # λ[begin] is the adjoint at the second time step, one more step gives the one at H₀
                     λ₀ .= λ[j] .+ Δt[j] * λ_∂f∂H .+ something(∂ℓ∂H, 0.0)
                 end
