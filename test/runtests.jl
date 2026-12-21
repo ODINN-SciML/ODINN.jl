@@ -367,7 +367,7 @@ ENV["GKSwstype"] = "nul"
                     losses = (LossH(), InitialThicknessRegularization()), λs = (1.0, 1.0)))
             @testset "Discrete adjoint with discrete VJP vs finite differences (one glacier with its own time window)" test_grad_finite_diff(
                 DiscreteAdjoint(VJP_method = DiscreteVJP()); thres = [5e-3, 1e-8, 5e-3],
-                multiglacier = true, glacier_window = true)
+                multiglacier = true, glacier_window = true, window_offset = 1.0/36.0)
             @testset "The start moves to the first survey when the initial condition is trained" test_align_start_in_inversion()
         end
     end
@@ -423,8 +423,8 @@ ENV["GKSwstype"] = "nul"
         end
 
         # The setup of a transient inversion: gridded C inside (0, maxC) and H₀, H and V, and a
-        # glacier on its own window that is not a whole number of mass balance steps (as when it
-        # starts on a survey). Measured: ratio 3e-5, angle 3e-9 to 1e-8, relerr 9e-5 to 2e-4.
+        # glacier on its own window that is not a whole number of mass balance steps: the end of
+        # the window falls inside the last step, as with real survey dates.
         @testset "Gridded C, initial condition, LossHV and own window with the automatic adjoint" test_grad_finite_diff(
             SciMLSensitivityAdjoint();
             target = :C, functional_inv = false, scalar = false, maxC = 0.1, C₀ = 0.05,

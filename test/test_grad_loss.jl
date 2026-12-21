@@ -73,10 +73,10 @@ method and finite-difference schemes, and compares them using diagnostic metrics
     batch is only simulated on its own window, which starts on its third observation. The two earlier
     observations stay in the data but fall outside the window, so they must be dropped from the loss
     instead of being used. The other glaciers keep the full window, so one batch mixes both cases.
-  - `window_offset`: With `glacier_window`, the window starts this many years after the third
-    observation. Real surveys fall on arbitrary dates, so the window usually is not a whole number
-    of mass balance steps: the last mass balance window ends after the end of the run. A value that
-    is not a multiple of the mass balance step covers that case.
+  - `window_offset`: With `glacier_window`, the window ends this many years before the end of
+    the study period. A value that is not a multiple of the mass balance step makes the window
+    a non-whole number of steps, as with real survey dates: the last mass balance window is
+    cut short by the end of the run.
   - `single_survey::Bool`: If `true`, the first glacier keeps only one thickness observation, in the middle of the time window.
   - `C₀`: Initial `glacier.C` of all the glaciers, set after the ground truth is generated. With `nothing`, `C = 0`, and a gridded `C` starts in the flat part of its `tanh` map, where its gradient is tiny. Use a value inside `(0, maxC)` to test `C`.
   - `use_MB::Bool`: Whether to include a mass balance model (MB) during training/testing.
@@ -285,8 +285,11 @@ function test_grad_finite_diff(
     end
     glaciers = generate_ground_truth(glaciers, params, model, tstops; store = store)
     if glacier_window
+        # The offset shifts the end of the window, not its start: the mass balance steps are
+        # counted from the start of the window, and `align_start!` would move a shifted start
+        # back to the next survey, so only a shifted end makes a non-whole number of steps.
         params.simulation.glacier_tspans[glaciers[end].rgi_id] = (
-            tstops[3] + window_offset, tspan[2])
+            tstops[3], tspan[2] - window_offset)
     end
     if single_survey
         # Keep only one thickness survey, in the middle of the time window

@@ -220,7 +220,14 @@ function SIA2D_grad_batch!(θ, simulation::Inversion)
                 ### Update adjoint
                 if j>1
                     # For ∂ℓ∂H, time discretization is already included in the loss, so no need to multiply by Δt
-                    λ[j - 1] .= λ[j] .+ Δt[j - 1] * λ_∂f∂H .+ something(∂ℓ∂H, 0.0)
+                    if j < k
+                        # The step integrates the adjoint from t[j+1] back to t[j], so its width is Δt[j]
+                        λ[j - 1] .= λ[j] .+ Δt[j] * λ_∂f∂H .+ something(∂ℓ∂H, 0.0)
+                    else
+                        # λ[k] is the zero seed of the reverse solve: after the end of the
+                        # trajectory there is no interval, so only the loss jump lands
+                        λ[j - 1] .= λ[j] .+ something(∂ℓ∂H, 0.0)
+                    end
 
                     ### Custom VJP for grad of loss function
                     λ_∂f∂θ = VJP_λ_∂SIA∂θ(simulation.parameters.UDE.grad.VJP_method,
