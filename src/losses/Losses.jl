@@ -17,9 +17,18 @@ The mask defining the glacier borders are computed using the ground truth ice th
 # Fields
 
   - `distance::I`: Distance to border.
+  - `normalize::Symbol`: What the sum is divided by (`normalization` in the formula).
+    With `:cells` (default) it is the number of cells of the grid. The loss is then the mean
+    misfit times the fraction of the grid that is observed, so a sparse dataset, like a few
+    radar lines, counts little next to a dense one, like a velocity map.
+    With `:observations` it is the number of pixels in the mask. The loss is then the mean
+    misfit per observed pixel, so every dataset counts the same, whatever its coverage and the
+    resolution of the grid. Use it to set the balance between datasets only with the weights
+    `λ` of a `MultiLoss`.
 """
 @kwdef struct L2Sum{I <: Integer} <: AbstractSimpleLoss
     distance::I = 3
+    normalize::Symbol = :cells
 end
 
 """
@@ -34,10 +43,25 @@ Struct that defines a Logarithmic sum loss.
   - `distance::I`: Distance to border.
   - `ϵ::F`: Epsilon used inside the loss function to handle division by zero and log(0).
     It somehow represents the minimum value the loss function should be sensible to.
+  - `normalize::Symbol`: What the sum is divided by, `:cells` (default) or `:observations`.
+    See [`L2Sum`](@ref).
 """
 @kwdef struct LogSum{I <: Integer, F <: AbstractFloat} <: AbstractSimpleLoss
     distance::I = 3
     ϵ::F = 0.1
+    normalize::Symbol = :cells
+end
+
+"""
+    loss_normalization(lossType, mask, normalization)
+
+Number that the sum of a simple loss is divided by: `normalization` for `normalize = :cells`,
+and the number of pixels in `mask` for `normalize = :observations`.
+"""
+function loss_normalization(lossType, mask, normalization)
+    lossType.normalize == :cells && return normalization
+    lossType.normalize == :observations && return oftype(normalization, max(count(mask), 1))
+    throw(ArgumentError("normalize must be :cells or :observations, got :$(lossType.normalize)."))
 end
 
 """
@@ -139,7 +163,7 @@ function loss(
         mask::BitMatrix,
         normalization::F
 ) where {F <: AbstractFloat}
-    return sum(((a .- b)[mask]) .^ 2)/normalization
+    return sum(((a .- b)[mask]) .^ 2)/loss_normalization(lossType, mask, normalization)
 end
 function backward_loss(
         lossType::L2Sum,
@@ -150,7 +174,7 @@ function backward_loss(
 ) where {F <: AbstractFloat}
     d = zero(a)
     d[mask] = a[mask] .- b[mask]
-    return 2.0 .* d ./ normalization
+    return 2.0 .* d ./ loss_normalization(lossType, mask, normalization)
 end
 
 function loss(
@@ -215,7 +239,7 @@ function loss(
 ) where {F <: AbstractFloat}
     @assert (minimum(a) >= 0.0) & (minimum(b) >= 0.0)
     return sum((log.((a[mask] .+ lossType.ϵ) ./ (b[mask] .+ lossType.ϵ)) .^ 2)) ./
-           normalization
+           loss_normalization(lossType, mask, normalization)
 end
 function backward_loss(
         lossType::LogSum,
@@ -227,7 +251,7 @@ function backward_loss(
     d = zero(a)
     d[mask] = log.((a[mask] .+ lossType.ϵ) ./ (b[mask] .+ lossType.ϵ)) ./
               (a[mask] .+ lossType.ϵ)
-    return 2.0 .* d ./ normalization
+    return 2.0 .* d ./ loss_normalization(lossType, mask, normalization)
 end
 
 function loss(
@@ -237,7 +261,8 @@ function loss(
         normalization::F
 ) where {F <: AbstractFloat}
     @assert (minimum(a) >= 0.0) & (minimum(b) >= 0.0)
-    return sum(log.((a .+ lossType.ϵ) ./ (b .+ lossType.ϵ)) .^ 2) ./ normalization
+    return sum(log.((a .+ lossType.ϵ) ./ (b .+ lossType.ϵ)) .^ 2) ./
+           loss_normalization(lossType, trues(size(a)), normalization)
 end
 function backward_loss(
         lossType::LogSum,
@@ -246,7 +271,7 @@ function backward_loss(
         normalization::F
 ) where {F <: AbstractFloat}
     return 2.0 .* log.((a .+ lossType.ϵ) ./ (b .+ lossType.ϵ)) ./ (a .+ lossType.ϵ) ./
-           normalization
+           loss_normalization(lossType, trues(size(a)), normalization)
 end
 
 function loss(
@@ -479,18 +504,26 @@ Weight of each observation in the loss, for observations at times `t_obs`.
   - `:uniform`: every observation counts once, wherever it is in time. This is the right
     choice for sparse observations, such as a few thickness surveys or one velocity map.
   - `:time_span`: each observation is weighted by the part of `tspan` it stands for: the
-    time closer to it than to any other observation. The first and the last observations
-    also cover the time to the start and to the end of the simulation. The loss then
-    approximates an integral over time, and a burst of close observations doesn't dominate.
-    This is meant for dense time series.
+    time closer to it than to any other observation inside `tspan` (the observations
+    outside `tspan` get no weight). The first and the last observations also cover the time
+    to the start and to the end of the simulation. The loss then approximates an integral
+    over time, and a burst of close observations doesn't dominate. This is meant for dense
+    time series.
 """
 function observation_weights(weighting::Symbol, t_obs, tspan)
     if weighting == :uniform
         return ones(Sleipnir.Float, length(t_obs))
     elseif weighting == :time_span
-        isempty(t_obs) && return Sleipnir.Float[]
-        midpoints = (t_obs[begin:(end - 1)] .+ t_obs[(begin + 1):end]) ./ 2
-        return diff(clamp.(vcat(tspan[1], midpoints, tspan[2]), tspan[1], tspan[2]))
+        # Only the observations inside the window are used by the loss, but the weights are
+        # indexed like all of `t_obs`: share the window between the inside observations only,
+        # so the observations outside do not take away the time they would cover.
+        inside = findall(t -> tspan[1] <= t <= tspan[2], t_obs)
+        isempty(inside) && return zeros(Sleipnir.Float, length(t_obs))
+        t_inside = t_obs[inside]
+        midpoints = (t_inside[begin:(end - 1)] .+ t_inside[(begin + 1):end]) ./ 2
+        weights = zeros(Sleipnir.Float, length(t_obs))
+        weights[inside] .= diff(vcat(tspan[1], midpoints, tspan[2]))
+        return weights
     else
         throw(ArgumentError("Unknown weighting $(weighting). Use :uniform or :time_span."))
     end

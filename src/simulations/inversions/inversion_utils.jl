@@ -518,7 +518,7 @@ function batch_loss_iceflow_transient(
 
     # Weight of each observation, provided to the loss as a named tuple with one vector per term
     Δt_HV = @ignore_derivatives observation_weights(
-        loss_function, tH_ref, tV_ref, simulation.parameters.simulation.tspan)
+        loss_function, tH_ref, tV_ref, glacier_tspan(simulation, glacier_idx))
 
     if useThickness
         @assert size(H[begin]) == size(H_ref[begin]) "Size of reference and prediction datasets do not match."
@@ -590,12 +590,15 @@ function _batch_iceflow_UDE(
         container.simulation.model, container.simulation, glacier_idx, container.θ)
     container.simulation.model.trainable_components.θ = container.θ
 
-    # Define tstops
-    tstops = Huginn.define_callback_steps(params.simulation.tspan, step)
+    tspan = glacier_tspan(params, glacier)
+
+    # Define tstops. `define_callback_steps` mutates an array when the window is not a whole
+    # number of steps, and the stops do not depend on `θ`
+    tstops = @ignore_derivatives Huginn.define_callback_steps(tspan, step)
     tstops = unique(vcat(tstops, params.solver.tstops)) # Merge time steps controlled by `step` with the user provided time steps
     tstopsIceThickness = tdata(glacier.thicknessData)
     tstopsVelocity = tdata(glacier.velocityData, params.simulation.mapping)
-    tstopsDiscreteLoss = unique(discreteLossSteps(params.UDE.empirical_loss_function, params.simulation.tspan))
+    tstopsDiscreteLoss = unique(discreteLossSteps(params.UDE.empirical_loss_function, tspan))
     tstopsAggregatedLoss = unique(discretePostIntegralLossSteps(
         params.UDE.empirical_loss_function, container.simulation, glacier_idx))
     tstops = sort(unique(vcat(tstops, tstopsIceThickness, tstopsVelocity,
@@ -603,8 +606,7 @@ function _batch_iceflow_UDE(
     # Observation times can fall outside the simulated window, and the solver never reaches
     # them. `create_results` looks every tstop up in `solution.t` and indexes with the
     # result, so keeping an unreachable one makes it index with `nothing`.
-    tstops = filter(
-        t -> params.simulation.tspan[1] <= t <= params.simulation.tspan[2], tstops)
+    tstops = filter(t -> tspan[1] <= t <= tspan[2], tstops)
 
     # Create iceflow law callback
     cb_iceflow = Huginn.build_callback(
@@ -612,7 +614,7 @@ function _batch_iceflow_UDE(
         container.simulation.cache.iceflow,
         container.simulation.cache.iceflow.glacier_idx,
         container.θ,
-        params.simulation.tspan
+        tspan
     )
 
     # Mass balance is a source term of the ice flow RHS, so there is no callback for it
@@ -653,7 +655,11 @@ function simulate_iceflow_UDE!(
         tstops
 )
     params = container.simulation.parameters
-    solver_tstops, saveat = Huginn.MB_solver_stops(container.simulation, tstops)
+    # The stops do not depend on `θ`, and a window that is not a whole number of `step_MB`
+    # makes them mutate an array
+    solver_tstops,
+    saveat = @ignore_derivatives Huginn.MB_solver_stops(
+        container.simulation, tstops)
     # `dt` only when stepping is fixed: in adaptive mode supplying one overrides the solver's
     # own initial step, and supplying zero aborts the solve.
     step_kw = params.solver.adaptive ? NamedTuple() : (; dt = params.solver.dt)
@@ -670,7 +676,7 @@ function simulate_iceflow_UDE!(
         sensealg = params.UDE.sensealg,
         reltol = params.solver.reltol,
         abstol = params.solver.scale_abstol ?
-                 Huginn.effective_abstol(params.solver.abstol, params.simulation.tspan;
+                 Huginn.effective_abstol(params.solver.abstol, iceflow_prob.tspan;
             verbose = false) : params.solver.abstol,
         adaptive = params.solver.adaptive,
         saveat = saveat,
@@ -714,8 +720,9 @@ function define_iceflow_prob(
         )
         @assert size(H₀) == size(simulation.glaciers[glacier_idx].H₀)
         # An abstract eltype of `u0` fails far from here (see `σ_zang`), so check it once
-        Zygote.@ignore_derivatives @assert isconcretetype(eltype(H₀))&&
-        eltype(H₀)<:AbstractFloat "evaluate_H₀ returned eltype $(eltype(H₀)) for glacier $(glacier_idx); u0 must be a concrete float array. Check `initial_condition_filter = $(simulation.parameters.UDE.initial_condition_filter)` for branches that disagree on their return type."
+        u0_ok = Zygote.@ignore_derivatives isconcretetype(eltype(H₀)) &&
+                                           eltype(H₀) <: AbstractFloat
+        Zygote.@ignore_derivatives @assert u0_ok "evaluate_H₀ returned eltype $(eltype(H₀)) for glacier $(glacier_idx); u0 must be a concrete float array. Check `initial_condition_filter = $(simulation.parameters.UDE.initial_condition_filter)` for branches that disagree on their return type."
 
     else
         H₀ = simulation.glaciers[glacier_idx].H₀
@@ -723,7 +730,7 @@ function define_iceflow_prob(
     iceflow_prob = ODEProblem(
         SIA2D_UDE!,
         H₀,
-        params.simulation.tspan,
+        glacier_tspan(simulation, glacier_idx),
         simulation;
         tstops = params.solver.tstops
     )
