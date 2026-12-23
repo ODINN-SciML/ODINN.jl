@@ -404,7 +404,7 @@ function backward_loss(
         scales = ic_scales(simulation, glacier_idx)
         ∂H₀∂θ = evaluate_∂H₀(
             θ, glacier, simulation.parameters.UDE.initial_condition_filter, glacier_idx;
-            scale = scales.H, H_min = scales.Hmin)
+            scale = scales.scale_H, H_min = scales.Hmin)
         ic_params(∂L∂θ, glacier_idx).H .= ∂L∂H₀ .* ∂H₀∂θ
         return ∂L∂H, ∂L∂θ
     else

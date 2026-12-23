@@ -32,16 +32,19 @@ end
     ic_scales(simulation, glacier_idx)
 
 Scales of `θ.IC[id].H` and `θ.IC[id].S` in metres, and the minimum thickness inside the outline,
-as the named tuple `(; H, S, Hmin)`, from the `InitialCondition` of the model, or the defaults.
+as the named tuple `(; scale_H, scale_S, Hmin)`, from the `InitialCondition` of the model, or
+the same defaults as its constructor (`scale_S = 5.0`, `min_thickness = 1.0`).
 """
 function ic_scales(simulation, glacier_idx)
     glacier = simulation.glaciers[glacier_idx]
     IC = simulation.model.trainable_components.IC
     F = eltype(glacier.H₀)
-    IC isa InitialCondition || return (H = H₀_scale(glacier), S = F(5), Hmin = F(1))
+    IC isa InitialCondition ||
+        return (scale_H = H₀_scale(glacier), scale_S = F(5), Hmin = F(1))
     # `scale_H = 0` is the default: the maximum thickness of the glacier of this simulation,
     # which is the one of the batch when the glaciers are split
-    return (H = IC.scale_H > 0 ? IC.scale_H : H₀_scale(glacier), S = IC.scale_S,
+    return (
+        scale_H = IC.scale_H > 0 ? IC.scale_H : H₀_scale(glacier), scale_S = IC.scale_S,
         Hmin = IC.min_thickness)
 end
 # The scales are numbers read from the model and the glacier: Enzyme, which differentiates the
@@ -193,7 +196,8 @@ function evaluate_B(θ, simulation, glacier_idx)
     filter = simulation.parameters.UDE.initial_condition_filter
     p = ic_params(θ, glacier_idx)
     S, mask, Hout, sS,
-    sH, Hmin = glacier.S, glacier.mask, glacier.H₀, scales.S, scales.H, scales.Hmin
+    sH,
+    Hmin = glacier.S, glacier.mask, glacier.H₀, scales.scale_S, scales.scale_H, scales.Hmin
     if filter === :Zang1980
         return @. ifelse(mask, S,
             S + p.S * sS - ifelse(Hout > 0, σ_zang_min(p.H * sH, Hmin), zero(Hout)))
@@ -217,7 +221,7 @@ function initial_thickness(θ, simulation, glacier_idx)
     scales = @ignore_derivatives ic_scales(simulation, glacier_idx)
     return evaluate_H₀(θ, simulation.glaciers[glacier_idx],
         simulation.parameters.UDE.initial_condition_filter, glacier_idx;
-        scale = scales.H, H_min = scales.Hmin)
+        scale = scales.scale_H, H_min = scales.Hmin)
 end
 
 # The ice flow model and the losses use this bed

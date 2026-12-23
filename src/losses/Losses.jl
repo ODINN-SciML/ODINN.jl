@@ -245,7 +245,6 @@ function loss(
         normalization::F;
         σ = one(F)
 ) where {F <: AbstractFloat}
-    lossType isa LogSum && @assert (minimum(a) >= 0.0) & (minimum(b) >= 0.0)
     return masked_mean_sq(residual(lossType, a, b, σ), mask)
 end
 function backward_loss(

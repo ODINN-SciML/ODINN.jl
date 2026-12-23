@@ -511,8 +511,8 @@ function discretePostIntegralLossSteps(lossType::LossAvgV, simulation, glacier_i
 end
 function discretePostIntegralLossSteps(lossType::LossS, simulation, glacier_idx)
     data = simulation.glaciers[glacier_idx].surfaceData
-    isnothing(data) && return Vector{Sleipnir.Float}()
-    return Vector{Sleipnir.Float}(data.t[surface_obs_in_window(simulation, glacier_idx)])
+    isnothing(data) && return Vector{Float64}()
+    return Vector{Float64}(data.t[surface_obs_in_window(simulation, glacier_idx)])
 end
 function discretePostIntegralLossSteps(lossType::AbstractLoss, simulation, glacier_idx)
     Vector{Float64}()
@@ -534,6 +534,31 @@ function check_loss(lossType::Union{LossH, LossV}, simulation)
     # The options are checked now, and not in the first call of the loss
     observation_weights(lossType.weighting, [0.0], (0.0, 1.0))
     lossType isa LossH && warn_empty_thickness_mask(lossType, simulation)
+    # The observations of a LogSum must be non-negative: its residual is a log of the ratio
+    # model / observation. Checked here, once, instead of on every call of the loss.
+    lossType.loss isa LogSum && check_logsum_observations(lossType, simulation)
+    return nothing
+end
+# The observations of a `LogSum` must be non-negative, so that its residual, a log of the
+# ratio model / observation, is defined. Called once by `check_loss`, not by the loss itself.
+function check_logsum_observations(lossType::Union{LossH, LossV}, simulation)
+    for glacier in simulation.glaciers
+        if lossType isa LossH
+            isnothing(glacier.thicknessData) && continue
+            grids = glacier.thicknessData.H
+        else
+            isnothing(glacier.velocityData) && continue
+            grids = lossType.component == :abs ? glacier.velocityData.vabs :
+                    vcat(glacier.velocityData.vx, glacier.velocityData.vy)
+        end
+        bad = sum(sum(g .< 0) for g in grids)
+        bad == 0 && continue
+        kind = lossType isa LossH ? "thickness" : "velocity"
+        throw(ArgumentError(
+            "$(nameof(typeof(lossType))) with a LogSum needs non-negative $kind observations, " *
+            "but glacier $(glacier.rgi_id) has $bad negative ones."
+        ))
+    end
     return nothing
 end
 # The mask of `LossH` erodes a sparse survey (for example Glathida) to nothing

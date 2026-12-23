@@ -704,8 +704,8 @@ function test_free_bed()
             parameters = (; UDE = (; initial_condition_filter = filter)))
         scales = ODINN.ic_scales(sim, 1)
         H₀_filter = ODINN.evaluate_H₀(θ₁, glacier, filter, 1;
-            scale = scales.H, H_min = scales.Hmin)
-        S₀ = glacier.S .+ ODINN.ic_params(θ₁, 1).S .* scales.S .* .!glacier.mask
+            scale = scales.scale_H, H_min = scales.Hmin)
+        S₀ = glacier.S .+ ODINN.ic_params(θ₁, 1).S .* scales.scale_S .* .!glacier.mask
         @test ODINN.evaluate_B(θ₁, sim, 1) ≈ S₀ .- H₀_filter
         @test all(H₀_filter[.!outline] .== 0)
     end
@@ -716,7 +716,7 @@ function test_free_bed()
         sim = (; glaciers = simulation.glaciers, model = simulation.model,
             parameters = (; UDE = (; initial_condition_filter = filter)))
         scales = ODINN.ic_scales(sim, 1)
-        kw = (; scale = scales.H, H_min = scales.Hmin)
+        kw = (; scale = scales.scale_H, H_min = scales.Hmin)
         ε = 1e-6
         θp, θm = copy(θ₁), copy(θ₁)
         ODINN.ic_params(θp, 1).H .+= ε

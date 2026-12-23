@@ -506,18 +506,18 @@ function batch_loss_iceflow_transient(
     # loss gives a wrong gradient (see the `InversionBinder` docstring)
     simulation = @ignore_derivatives container.simulation
 
-    ℓ = observation_loss(
+    ℓ = total_loss(
         simulation.parameters.UDE.empirical_loss_function, result, θ, simulation, glacier_idx)
     return ℓ, result
 end
 
 """
-    observation_loss(loss_function, result, θ, simulation, glacier_idx)
+    total_loss(loss_function, result, θ, simulation, glacier_idx)
 
 Value of the loss `loss_function` for the simulated `result` of a glacier: the sum of the loss
 at each time of the simulation and of the time aggregated losses.
 """
-function observation_loss(loss_function, result, θ, simulation, glacier_idx)
+function total_loss(loss_function, result, θ, simulation, glacier_idx)
     glacier = simulation.glaciers[glacier_idx]
     t = result.t
     H = result.H
@@ -607,7 +607,7 @@ function loss_terms(θ, simulation::Inversion)
         result = _batch_iceflow_UDE(InversionBinder(simulation, θ), glacier_idx,
             define_iceflow_prob(θ, simulation, glacier_idx))
         for (k, term) in enumerate(terms)
-            values[k] += observation_loss(term, result, θ, simulation, glacier_idx)
+            values[k] += total_loss(term, result, θ, simulation, glacier_idx)
         end
     end
     total = sum(λs .* values)

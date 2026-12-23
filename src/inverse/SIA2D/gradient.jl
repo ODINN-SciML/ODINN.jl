@@ -260,7 +260,7 @@ function SIA2D_grad_batch!(θ, simulation::Inversion)
                     glacier,
                     simulation.parameters.UDE.initial_condition_filter,
                     i;
-                    scale = scales.H,
+                    scale = scales.scale_H,
                     H_min = scales.Hmin
                 )
                 ic_params(dLdθ, i).H .+= λ₀ .* s₀
@@ -476,7 +476,7 @@ function SIA2D_grad_batch!(θ, simulation::Inversion)
                     glacier,
                     simulation.parameters.UDE.initial_condition_filter,
                     i;
-                    scale = scales.H,
+                    scale = scales.scale_H,
                     H_min = scales.Hmin
                 )
                 ic_params(dLdθ, i).H .+= λ₀ .* s₀
