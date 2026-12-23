@@ -116,7 +116,7 @@ With `bed = :fixed`, the bed is known and the only unknown is $H_0$. The surface
 
 The outline of the glacier is a hard limit for the ice. Inside the outline (where `glacier.H₀` is not zero), $H_0$ is at least `min_thickness` (1 m by default). Outside it, $H_0$ is zero, also in the zone around the outline where the glacier can advance during the run. In that zone only $S_0$ is free.
 
-We also tested a zone around the outline where $H_0$ is free, to allow for an outline that is not exact. It is not used: with a free bed, the inversion puts ice in a deep bed under the DEM surface, where the surface data cannot see it, and the thickness error improves only a little.
+That the outline is hard even in the zone where the glacier can advance is a choice. One could leave a free zone around the outline, in case the outline is a bit off: there, $H_0$ would be free as well. It does not help: with a free bed, the inversion puts the extra ice in a deep bed under the DEM surface, where the surface data cannot see it, and the thickness error improves only a little. Outside the outline, $H_0$ is therefore zero, and only $S_0$ is free.
 
 A hard outline is right when the outline is from the date of the start of the run. Gungnir stores the date of the outline of each glacier. The `Inversion` warns when this date is more than 4 years from the start of the run (`ODINN.OUTLINE_DATE_TOLERANCE`), and informs when the date is unknown. If the outline is much older or younger than the start of the run, the real glacier can be larger or smaller than the outline, and the hard outline cannot follow it. The cells where the thickness product has no value are outside the outline too, see [Thickness products](@ref).
 
