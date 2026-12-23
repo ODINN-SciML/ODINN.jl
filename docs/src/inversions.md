@@ -108,7 +108,7 @@ With a fixed bed, `B = S - H₀`, with `S` the DEM of the glacier. So when the i
 
 **The unknowns**
 
-At the start of the run, the ice thickness $H_0$, the surface $S_0$ and the bed $B$ are linked by $S_0 = B + H_0$. If you know two of them, the third follows. With a free bed, the unknowns of each cell are $H_0$ and $S_0$, and the bed is what is left, $B = S_0 - H_0$. $H_0$ starts at the thickness product and $S_0$ at the DEM of the glacier. If a thickness survey asks for thinner ice, the inversion can raise the bed and keep the surface where the DEM says. The step of the optimizer for $S_0$ is `scale_S` (5 m by default).
+At the start of the run, the ice thickness $H_0$, the surface $S_0$ and the bed $B$ are linked by $S_0 = B + H_0$. If you know two of them, the third follows. With a free bed, the unknowns of each cell are $H_0$ and $S_0$, and the bed is what is left, $B = S_0 - H_0$. $H_0$ starts at the thickness product and $S_0$ at the DEM of the glacier. If a thickness survey asks for thinner ice, the inversion can raise the bed and keep the surface where the DEM says. The scaling of the optimizer step for $S_0$ is `scale_S` (5 m by default).
 
 With `bed = :fixed`, the bed is known and the only unknown is $H_0$. The surface follows it, $S_0 = B + H_0$.
 

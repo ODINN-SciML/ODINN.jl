@@ -37,7 +37,7 @@ This `loss` must then be provided to the `empirical_loss_function` argument of `
 All the terms follow one convention, so that the weights $\lambda_i$ are easy to choose:
 
   - A data term is the mean over the observed pixels of $((\text{model} - \text{observation}) / σ)^2$, where $σ$ is the uncertainty of the observation. Each observation (a survey, a DEM, a velocity map) counts once.
-  - A regularization is the mean over the glacier of $(|D a| / σ)^2$, where $D$ is the gradient or the Laplacian in physical units and $σ$ is the typical size of $D a$ that the prior allows.
+  - A regularization is the mean over the glacier of $(|D a| / σ)^2$, where $D$ is the gradient or the Laplacian in physical units and $σ$ is the typical size of $D a$ that the prior allows (standard deviation in the Gaussian setting).
 
 So every term is about 1 when the model is as far from the data or the prior as their uncertainty, at any resolution. This follows the convention of [jouvet_inversion_2023](@cite). The weights $\lambda_i$ are then only a relative importance, and they are 1 by default (`MultiLoss(losses = ...)`).
 The value of each term is printed at the start and the end of `run!`, and `loss_terms(θ, simulation)` returns it.

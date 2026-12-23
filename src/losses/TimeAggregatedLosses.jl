@@ -305,7 +305,9 @@ velocityProduct(lossType::LossAvgV) = :Millan22
 Loss on the surface elevation. Each DEM of `glacier.surfaceData` (see `Sleipnir.SurfaceData`)
 is compared with the modelled surface `S = B + H` at the date of the DEM:
 
-``L = \\sum_{\\text{DEMs}} \\frac{1}{N} \\sum_{i} \\frac{(S_i - S^{obs}_i)^2}{σ_i^2}, \\qquad σ_i^2 = σ_{pixel,i}^2 + σ_{sys}^2``
+```math
+L = \\sum_{\\text{DEMs}} \\frac{1}{N} \\sum_{i} \\frac{(S_i - S^{obs}_i)^2}{σ_i^2}, \\qquad σ_i^2 = σ_{pixel,i}^2 + σ_{sys}^2
+```
 
 The sum is over the `N` cells of the DEM where ice is allowed (`glacier.mask` is false) and
 that have a value. So each DEM adds about 1 to the loss when the misfit is as large as its

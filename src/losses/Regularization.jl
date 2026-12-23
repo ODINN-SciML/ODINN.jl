@@ -18,7 +18,8 @@ cells of the glacier of
 
 ``\\left(\\frac{|D a|}{σ}\\right)^2``
 
-where `D` is the gradient or the Laplacian, computed in physical units. `σ` is the typical size
+where `D` is a linear operator, which can be the gradient or the Laplacian operator, computed
+in physical units. `σ` is the typical size
 of `D a` that the prior allows, so the term is about 1 for a field as rough as `σ`, like a data
 term whose misfit is as large as its uncertainty (see [`L2Sum`](@ref)). A smooth field costs
 the same at any resolution, and noise from one cell to the next costs more at a finer one.
@@ -169,7 +170,9 @@ end
 Prior on the bed `B`: the whole bed is kept smooth, and an optional convexity term rewards
 thicker ice, so that the smoothness does not flatten the bed where the data say nothing,
 
-``R = \\text{reg}(B) - γ \\, \\text{mean}(H_0), \\qquad γ = \\text{convexity} \\cdot A^{\\text{convexity\\_power} - 2}``
+```math
+R = \\text{reg}(B) - \\gamma \\, \\text{mean}(H_0), \\qquad \\gamma = \\text{convexity} \\cdot A^{\\text{convexity_power} - 2}
+```
 
 where `A` is the area in m² of the cells where ice is allowed (`glacier.mask`, the outline plus a
 buffer), and the mean is over those cells. Both terms follow Jouvet (2023) (see also
