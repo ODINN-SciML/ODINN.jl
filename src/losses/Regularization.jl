@@ -242,11 +242,6 @@ function edge_masks(mask)
         mask[:, 2:end] .& mask[:, 1:(end - 1)])
 end
 
-# Differences between neighbour cells divided by the spacing, with plain slicing so that
-# Zygote and Enzyme differentiate them. The reverse is `diff_x_adjoint` and `diff_y_adjoint`.
-∂x(a, Δx) = (a[2:end, :] .- a[1:(end - 1), :]) ./ Δx
-∂y(a, Δy) = (a[:, 2:end] .- a[:, 1:(end - 1)]) ./ Δy
-
 # Cells of the glacier: where ice is allowed, or all the cells if the glacier has no mask
 function glacier_cells(glacier)
     size(glacier.mask) == size(glacier.H₀) ? .!glacier.mask : trues(size(glacier.H₀))
@@ -267,9 +262,12 @@ function loss(
         normalization::F
 ) where {F <: AbstractFloat}
     if regType.operator == :gradient
-        # The slope lives on the edge between two cells: only edges with both cells in the mask count
+        # The slope lives on the edge between two cells: only edges with both cells in the mask count.
+        # `diff_x` and `diff_y` are Huginn's differences of neighbour cells divided by the spacing.
+        # Zygote and Enzyme differentiate them. Their adjoints are `diff_x_adjoint` and `diff_y_adjoint`.
         mx, my = edge_masks(mask)
-        return (masked_mean_sq(∂x(a, Δx), mx) + masked_mean_sq(∂y(a, Δy), my)) / regType.σ^2
+        return (masked_mean_sq(Huginn.diff_x(a, Δx), mx) +
+                masked_mean_sq(Huginn.diff_y(a, Δy), my)) / regType.σ^2
     else
         return masked_mean_sq(∇²(a, Δx, Δy), mask) / regType.σ^2
     end
@@ -285,8 +283,8 @@ function backward_loss(
     σ² = regType.σ^2
     if regType.operator == :gradient
         mx, my = edge_masks(mask)
-        ∂L∂ax = ifelse.(mx, 2 .* ∂x(a, Δx) ./ (σ² * max(count(mx), 1)), zero(F))
-        ∂L∂ay = ifelse.(my, 2 .* ∂y(a, Δy) ./ (σ² * max(count(my), 1)), zero(F))
+        ∂L∂ax = ifelse.(mx, 2 .* Huginn.diff_x(a, Δx) ./ (σ² * max(count(mx), 1)), zero(F))
+        ∂L∂ay = ifelse.(my, 2 .* Huginn.diff_y(a, Δy) ./ (σ² * max(count(my), 1)), zero(F))
         return diff_x_adjoint(∂L∂ax, Δx) .+ diff_y_adjoint(∂L∂ay, Δy)
     else
         ∂L∂∇²a = ifelse.(mask, 2 .* ∇²(a, Δx, Δy) ./ (σ² * max(count(mask), 1)), zero(F))
