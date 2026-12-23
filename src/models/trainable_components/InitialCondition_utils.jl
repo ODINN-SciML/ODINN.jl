@@ -263,13 +263,15 @@ The outline of the glacier is a hard constraint of `H₀`, which is right if it 
 start of the run. This compares the date of the outline of each glacier with its start, and
 informs when the date is unknown and warns when it is too far (see [`outline_date_status`](@ref)).
 Glaciers without prepro data (`missing` date) are skipped.
+The tolerance is `outline_date_tolerance` of [`UDEparameters`](@ref).
 """
 function check_outline_date(simulation, dates = outline_dates(simulation))
+    tolerance = simulation.parameters.UDE.outline_date_tolerance
     unknown, apart = String[], String[]
     for (i, glacier) in enumerate(simulation.glaciers)
         ismissing(dates[i]) && continue
         t₀ = glacier_tspan(simulation, i)[1]
-        status = outline_date_status(dates[i], t₀)
+        status = outline_date_status(dates[i], t₀, tolerance)
         status == :unknown && push!(unknown, String(glacier.rgi_id))
         status == :mismatch && push!(apart,
             "$(glacier.rgi_id) (outline $(round(dates[i]; digits = 2)), \
@@ -279,7 +281,7 @@ function check_outline_date(simulation, dates = outline_dates(simulation))
         @info "The date of the outline is not in the data of $(join(unknown, ", ")) \
             (Gungnir writes it): it is taken as the start of the run."
     isempty(apart) ||
-        @warn "The outline is more than $(OUTLINE_DATE_TOLERANCE) years from the \
+        @warn "The outline is more than $(tolerance) years from the \
             start of the run: $(join(apart, ", ")). `H₀` is zero outside the outline and at \
             least `min_thickness` inside it, which is wrong if the glacier changed much."
     return nothing

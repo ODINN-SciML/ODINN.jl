@@ -29,8 +29,13 @@ outline where the glacier is allowed to advance during the run. Only `S₀` is f
 zone around the outline was tested and is not used: see [Inversion of the bed](@ref).
 
 For each glacier `id`, `θ.IC[id].H` holds `H₀` divided by `scale_H`, and `θ.IC[id].S` holds the
-change of the surface `S₀ - glacier.S` divided by `scale_S`. The scales set the size of a step
-of the optimizer in metres (step = learning rate × scale). Use `ODINN.initial_thickness(θ, simulation, id)` and `Huginn.bed(simulation, id, θ)` to get metres.
+change of the surface `S₀ - glacier.S` divided by `scale_S`. The optimizer works on `θ.IC`, so
+the scales change the problem it sees: a change of 1 in `θ.IC[id].H` or `θ.IC[id].S` is a change
+of `scale_H` or `scale_S` metres, and the curvature in θ is the curvature in metres times the
+scale squared. With Adam, a step is about learning rate × scale metres; with LBFGS, the first
+trial step of each line search is at most 1 in θ (`InitialStatic(scaled = true)`), so at most
+about `scale` metres per cell, and the ratio `scale_H / scale_S` sets how much H₀ moves compared
+to S₀. Use `ODINN.initial_thickness(θ, simulation, id)` and `Huginn.bed(simulation, id, θ)` to get metres.
 
 # Fields
 

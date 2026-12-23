@@ -38,7 +38,7 @@ Besides its climate, a glacier carries the observations that an inversion can us
   - **Surface elevation** (`glacier.surfaceData`): DEMs, each with its date and its uncertainty. Gungnir adds the DEM of OGGM (NASADEM, February 2000, for most glaciers) and the Copernicus DEM (TanDEM-X, 2011 to 2015, with the error map of the product).
   - **Elevation change** (`glacier.dhdtData`): the glacier-wide elevation change of Hugonnet et al. (2021).
 
-When a thickness survey has no uncertainty of its own, the losses use a fallback that grows with the observed thickness: `σ(H) = √(σ₀² + (r H)²)`, with `σ₀` = 14 m and `r` = 9% of the thickness (see [`default_σ`](@ref)). It is our own fit of the rms difference between independent surveys of the same glacier in GlaThiDa, about 300 glaciers with cells of 68 to 548 m, and it is not a value from the literature.
+When a thickness survey has no uncertainty of its own, the losses use a fallback that grows with the observed thickness: `σ(H) = √(σ₀² + (r H)²)`, with `σ₀` = 14 m and `r` = 9% of the thickness (see [`default_σ`](@ref)). It is our own fit on the difference between independent surveys of the same glacier, using about 290 glaciers in GlaThiDa (cells of 137 m). The 14 m is well constrained. The 9% is less certain, because a few glaciers with large differences have a strong effect on it.
 
 Gungnir also saves the date of the RGI outline of the glacier, which `Sleipnir.outline_date` reads.
 

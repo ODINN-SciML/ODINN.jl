@@ -126,9 +126,10 @@ Uncertainty used by a data loss when neither the loss nor the data give one.
 
   - `LossH`: it depends on the observed thickness `H` (in m), cell by cell,
     ``σ(H) = \\sqrt{σ_0^2 + (r H)^2}``, with ``σ_0`` = $(THICKNESS_σ_FLOOR) m and ``r`` = $(round(100 * THICKNESS_σ_RELATIVE; digits = 1))%.
-    It is our own fit, not a value from the literature: the rms of the difference between independent surveys of the same glacier in the same
-    cell, as a function of the thickness, fitted on GlaThiDa (about 300 glaciers, cells of 68 to
-    548 m; the fitted values change little with the size of the cell). A thin glacier then gets a
+    It is our own fit on the rms of the difference between independent surveys of the same glacier in the same
+    cell, as a function of the thickness, fitted on GlaThiDa (about 290 glaciers, cells of 137 m;
+    the fitted values change little for cells of 68 to 548 m). ``σ_0`` is well constrained. ``r`` is
+    less certain, because a few glaciers with large differences have a strong effect on it. A thin glacier then gets a
     smaller uncertainty than a thick one. The typical difference is smaller, about 7 m at any
     thickness, but a minority of cells differ by tens of metres, more where the ice is thick, and
     they dominate the rms. As the misfit is squared, the rms is the value that makes the term

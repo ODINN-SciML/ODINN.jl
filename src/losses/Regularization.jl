@@ -70,6 +70,18 @@ which decay in a few weeks once the simulation starts and create a shock in the 
 steps. In a test on one glacier, it gave a lower error against thickness measurements that
 were not used in the inversion than a prior on `H₀` itself, and no checkerboard pattern.
 
+With the defaults, the prior is:
+
+```math
+R_{H_0} = \\frac{\\operatorname{mean}_\\Omega\\left[\\left(\\nabla^2 (H_0 - H_0^g)\\right)^2\\right]}{0.3^2 \\; \\operatorname{mean}_\\Omega\\left[\\left(\\nabla^2 H_0^g\\right)^2\\right]}
+```
+
+where `H₀ᵍ` is the starting thickness `glacier.H₀` and `Ω` the cells of the glacier: the term
+is about 1 when the change is as rough as 30% of the roughness of the starting thickness. With
+your own `reg` or a fixed `σ`, the term is the mean of the squared `operator` over the cells,
+divided by `σ²`, see [`TikhonovRegularization`](@ref). With the default `reg`,
+`σ_relative = nothing` leaves `σ` at 1 m/m², and the prior has almost no effect.
+
 # Arguments
 
   - `t₀`: Time at which the regularization applies. With `nothing` (default), it is the start of the time window of each glacier, see `glacier_tspan`.
@@ -180,8 +192,10 @@ Jouvet et al., 2022). The prior is evaluated at the start of the time window of 
 It needs the bed to be trained, so only `SciMLSensitivityAdjoint` supports it.
 
 By default, `σ` is `σ_relative = 1` times the roughness of the starting bed `glacier.B`, so
-that one value fits any glacier and grid. To use a fixed `σ` instead, give `σ`, for example
-`σ = 0.3` m/m of the gradient.
+that one value fits any glacier and grid: with the defaults the smoothness term is about 1
+when the inverted bed is as rough as the starting one, that is, the mean of the squared
+slopes of `B` divided by the same mean on the starting bed. To use a fixed `σ` instead, give
+`σ`, for example `σ = 0.3` m/m of the gradient.
 
 # Keyword Arguments
 
