@@ -198,6 +198,14 @@ value fits any glacier and grid. The smoothness term is then about 1 when the in
 as rough as the starting one. To use a fixed `σ` instead, give it, for example `σ = 0.3` m/m
 for the gradient.
 
+With the defaults, the prior is:
+
+```math
+R_B = \\frac{\\operatorname{mean}\\left[(\\partial_x B)^2\\right] + \\operatorname{mean}\\left[(\\partial_y B)^2\\right]}{\\operatorname{mean}\\left[(\\partial_x B^g)^2\\right] + \\operatorname{mean}\\left[(\\partial_y B^g)^2\\right]} - \\gamma \\, \\text{mean}(H_0)
+```
+
+where `Bᵍ` is the starting bed `glacier.B`.
+
 # Keyword Arguments
 
   - `σ = nothing`: Typical size of the slope of the bed, in m/m with the gradient. If given, `σ_relative` is not used. If `nothing` and `σ_relative` is `nothing` too, it is `0.3`.
@@ -277,8 +285,9 @@ function loss(
         normalization::F
 ) where {F <: AbstractFloat}
     if regType.operator == :gradient
-        # The slope is on the edge between two cells: only edges with both cells in the mask
-        # count. The adjoints of `diff_x` and `diff_y` are `diff_x_adjoint` and `diff_y_adjoint`.
+        # The slope lives on the edge between two cells: only edges with both cells in the mask count.
+        # `diff_x` and `diff_y` are Huginn's differences of neighbour cells divided by the spacing.
+        # Zygote and Enzyme differentiate them. Their adjoints are `diff_x_adjoint` and `diff_y_adjoint`.
         mx, my = edge_masks(mask)
         return (masked_mean_sq(Huginn.diff_x(a, Δx), mx) +
                 masked_mean_sq(Huginn.diff_y(a, Δy), my)) / regType.σ^2

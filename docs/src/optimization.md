@@ -37,7 +37,7 @@ This `loss` must then be provided to the `empirical_loss_function` argument of `
 All the terms follow one convention, so that the weights $\lambda_i$ are easy to choose:
 
   - A data term is the mean over the observed pixels of $((\text{model} - \text{observation}) / σ)^2$, where $σ$ is the uncertainty of the observation. Each observation (a survey, a DEM, a velocity map) counts once.
-  - A regularization is the mean over the glacier of $(|D a| / σ)^2$, where $D$ is the gradient or the Laplacian in physical units and $σ$ is the typical size of $D a$ that the prior allows (its standard deviation, if you see the prior as a Gaussian).
+  - A regularization is the mean over the glacier of $(|D a| / σ)^2$, where $D$ is the gradient or the Laplacian in physical units and $σ$ is the typical size of $D a$ that the prior allows (standard deviation in the Gaussian setting).
 
 So every term is about 1 when the model is as far from the data or the prior as their uncertainty, at any resolution. This follows the convention of [jouvet_inversion_2023](@cite). The weights $\lambda_i$ are then only a relative importance, and they are 1 by default (`MultiLoss(losses = ...)`).
 The value of each term is printed at the start and the end of `run!`, and `loss_terms(θ, simulation)` returns it.
@@ -174,6 +174,18 @@ ODINN currently supports the following type of regularization, although the deve
 To see the `σ` that `InitialThicknessRegularization` or `BedRegularization` uses for a glacier, call `ODINN.prior_σ(prior, glacier)`. `ODINN.field_roughness(a, glacier; operator)` gives the roughness of any field with the definition of `σ_relative`, for example of the inverted bed.
 
 With the defaults, the prior on `H₀` is about 1 when the change of the initial thickness is 30% as rough as `glacier.H₀`. The prior on the bed is about 1 when the bed is as rough as the starting bed `glacier.B`. For the prior on `H₀`, if you set `σ_relative = nothing`, also give a `reg` with your own `σ`. The default `σ` of 1 m/m² is so large that the prior has almost no effect. For the bed prior, `σ_relative = nothing` gives `σ = 0.3` m/m.
+
+With the defaults, the two priors are:
+
+```math
+R_{H_0} = \frac{\operatorname{mean}\left[\left(\nabla^2 (H_0 - H_0^g)\right)^2\right]}{0.3^2 \; \operatorname{mean}\left[\left(\nabla^2 H_0^g\right)^2\right]}
+```
+
+```math
+R_B = \frac{\operatorname{mean}\left[(\partial_x B)^2\right] + \operatorname{mean}\left[(\partial_y B)^2\right]}{\operatorname{mean}\left[(\partial_x B^g)^2\right] + \operatorname{mean}\left[(\partial_y B^g)^2\right]} - \gamma \, \text{mean}(H_0)
+```
+
+where $H_0^g$ is the starting thickness `glacier.H₀`, $B^g$ is the starting bed `glacier.B`, and $\gamma$ is the weight of the convexity term (0 by default).
 
 Regularization and empirical losses can be combined together to construct new form of regularizations.
 
