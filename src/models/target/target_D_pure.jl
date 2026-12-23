@@ -41,14 +41,14 @@ end
 targetType(::SIA2D_D_target) = :D
 
 """
-    Diffusivity(target::SIA2D_D_target; H, ∇S, θ, iceflow_model, glacier, params)
+    Diffusivity(target::SIA2D_D_target; H̄, ∇S, θ, simulation, glacier_idx, t, glacier, params)
 
 Compute the effective diffusivity field for a 2D shallow ice model using the diagnostic `target` and
 a predicted velocity matrix `U`.
 
-This function uses a learned or specified model to estimate the velocity matrix `U`, then
-calculates the diffusivity as either `H .* U` (if dimensions match) or the averaged `H` times `U`
-if dimensions differ by one grid cell (staggered grid). Errors if dimensions are incompatible.
+The velocity matrix `U` is read from the cache of the `U` law. The diffusivity is then either
+`H̄ .* U` (if the dimensions match) or the averaged `H̄` times `U` (if they differ by one grid
+cell, staggered grid). Errors if the dimensions are incompatible.
 
 # Arguments
 
@@ -56,24 +56,26 @@ if dimensions differ by one grid cell (staggered grid). Errors if dimensions are
 
 # Keyword Arguments
 
-  - `H`: Ice thickness.
+  - `H̄`: Ice thickness.
   - `∇S`: Ice surface slope.
   - `θ`: Parameters of the model.
-  - `iceflow_model`: Iceflow model used for simulation.
+  - `simulation`: The simulation, which holds the model and its cache.
+  - `glacier_idx`: Index of the glacier in the simulation.
+  - `t`: Current time.
   - `glacier`: Glacier data.
   - `params`: Model parameters.
 
 # Returns
 
-  - A matrix of diffusivity values with the same shape as `H` or staggered by one cell, depending on `U`.
+  - A matrix of diffusivity values with the same shape as `H̄` or staggered by one cell, depending on `U`.
 
 # Throws
 
-  - An error if the dimensions of `U` and `H` are not compatible for diffusivity calculation.
+  - An error if the dimensions of `U` and `H̄` are not compatible for diffusivity calculation.
 
 # Notes
 
-Supports both grid-matched and staggered configurations by averaging `H` where necessary.
+Supports both grid-matched and staggered configurations by averaging `H̄` where necessary.
 """
 function Diffusivity(
         target::SIA2D_D_target;
