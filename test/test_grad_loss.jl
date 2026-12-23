@@ -743,6 +743,10 @@ function test_free_bed()
         simulation, fill(nothing, n))
     @test_logs (:warn, r"more than") ODINN.check_outline_date(simulation, t₀s .+ 5)
     @test_logs ODINN.check_outline_date(simulation, t₀s .+ 1)
+    # A larger tolerance in the parameters removes the warning
+    simulation.parameters.UDE.outline_date_tolerance = 6
+    @test_logs ODINN.check_outline_date(simulation, t₀s .+ 5)
+    simulation.parameters.UDE.outline_date_tolerance = ODINN.OUTLINE_DATE_TOLERANCE
     # A glacier without prepro data is skipped, with no message
     @test_logs ODINN.check_outline_date(simulation, fill(missing, n))
     @test length(ODINN.outline_dates(simulation)) == length(simulation.glaciers)
@@ -808,13 +812,14 @@ function test_ic_scale_in_batches()
     simulation,
     θ = test_grad_finite_diff(ContinuousAdjoint(VJP_method = DiscreteVJP());
         multiglacier = true, train_initial_conditions = true, return_setup = true)
-    scales = [ODINN.ic_scales(simulation, i).H for i in eachindex(simulation.glaciers)]
+    scales = [ODINN.ic_scales(simulation, i).scale_H
+              for i in eachindex(simulation.glaciers)]
     # The test needs glaciers with different thickness
     @test scales[1] != scales[2]
     for i in eachindex(simulation.glaciers)
         batch = ODINN.build_simulation_batch(simulation, i)
         θ_batch = batch.model.trainable_components.θ
-        @test ODINN.ic_scales(batch, 1).H == scales[i]
+        @test ODINN.ic_scales(batch, 1).scale_H == scales[i]
         @test ODINN.initial_thickness(θ_batch, batch, 1) ≈
               ODINN.initial_thickness(θ, simulation, i)
     end
@@ -1003,6 +1008,11 @@ function test_loss_time_window_guard()
     @test_throws ArgumentError ODINN.check_loss(loss, sim((2017.5, 2019.0)))
     # Losses that need no time window are not affected
     @test isnothing(ODINN.check_loss(LossH(), sim((2010.0, 2012.0))))
+    # A LogSum refuses negative observations
+    thickness = (; H = [fill(-1.0, 2, 2)])
+    negative = (; sim((2016.0, 2019.0))...,
+        glaciers = [(; rgi_id = "RGI60-11.01450", thicknessData = thickness)])
+    @test_throws ArgumentError ODINN.check_loss(LossH(loss = LogSum()), negative)
     # A wrong option is refused when the inversion is built, not in the first loss call
     @test_throws ArgumentError ODINN.check_loss(
         LossH(weighting = :timespan), sim((2010.0, 2012.0)))

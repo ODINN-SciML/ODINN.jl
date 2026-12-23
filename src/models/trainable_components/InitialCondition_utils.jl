@@ -43,9 +43,8 @@ function ic_scales(simulation, glacier_idx)
         return (scale_H = H₀_scale(glacier), scale_S = F(5), Hmin = F(1))
     # `scale_H = 0` is the default: the maximum thickness of the glacier of this simulation,
     # which is the one of the batch when the glaciers are split
-    return (
-        scale_H = IC.scale_H > 0 ? IC.scale_H : H₀_scale(glacier), scale_S = IC.scale_S,
-        Hmin = IC.min_thickness)
+    scale_H = IC.scale_H > 0 ? IC.scale_H : H₀_scale(glacier)
+    return (; scale_H, scale_S = IC.scale_S, Hmin = IC.min_thickness)
 end
 # The scales are numbers read from the model and the glacier: Enzyme, which differentiates the
 # bed inside the ice flow, does not have to compile this function
@@ -195,9 +194,8 @@ function evaluate_B(θ, simulation, glacier_idx)
     scales = @ignore_derivatives ic_scales(simulation, glacier_idx)
     filter = simulation.parameters.UDE.initial_condition_filter
     p = ic_params(θ, glacier_idx)
-    S, mask, Hout, sS,
-    sH,
-    Hmin = glacier.S, glacier.mask, glacier.H₀, scales.scale_S, scales.scale_H, scales.Hmin
+    S, mask, Hout = glacier.S, glacier.mask, glacier.H₀
+    sS, sH, Hmin = scales.scale_S, scales.scale_H, scales.Hmin
     if filter === :Zang1980
         return @. ifelse(mask, S,
             S + p.S * sS - ifelse(Hout > 0, σ_zang_min(p.H * sH, Hmin), zero(Hout)))

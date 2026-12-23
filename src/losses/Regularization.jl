@@ -76,11 +76,12 @@ With the defaults, the prior is:
 R_{H_0} = \\frac{\\operatorname{mean}_\\Omega\\left[\\left(\\nabla^2 (H_0 - H_0^g)\\right)^2\\right]}{0.3^2 \\; \\operatorname{mean}_\\Omega\\left[\\left(\\nabla^2 H_0^g\\right)^2\\right]}
 ```
 
-where `H₀ᵍ` is the starting thickness `glacier.H₀` and `Ω` the cells of the glacier: the term
-is about 1 when the change is as rough as 30% of the roughness of the starting thickness. With
-your own `reg` or a fixed `σ`, the term is the mean of the squared `operator` over the cells,
-divided by `σ²`, see [`TikhonovRegularization`](@ref). With the default `reg`,
-`σ_relative = nothing` leaves `σ` at 1 m/m², and the prior has almost no effect.
+where `H₀ᵍ` is the starting thickness `glacier.H₀` and `Ω` are the cells of the glacier. So the
+term is about 1 when the change is 30% as rough as the starting thickness.
+
+If you give your own `reg`, its `σ` is used as it is (see [`TikhonovRegularization`](@ref)).
+Do not set `σ_relative = nothing` with the default `reg`: `σ` is then 1 m/m² and the prior has
+almost no effect.
 
 # Arguments
 
@@ -183,7 +184,7 @@ Prior on the bed `B`: the whole bed is kept smooth, and an optional convexity te
 thicker ice, so that the smoothness does not flatten the bed where the data say nothing,
 
 ```math
-R = \\text{reg}(B) - \\gamma \\, \\text{mean}(H_0), \\qquad \\gamma = \\text{convexity} \\cdot A^{\\text{convexity_power} - 2}
+R = \\text{reg}(B) - \\gamma \\, \\text{mean}(H_0), \\qquad \\gamma = \\text{convexity} \\cdot A^{\\text{convexity\\_power} - 2}
 ```
 
 where `A` is the area in m² of the cells where ice is allowed (`glacier.mask`, the outline plus a
@@ -191,11 +192,10 @@ buffer), and the mean is over those cells. Both terms follow Jouvet (2023) (see 
 Jouvet et al., 2022). The prior is evaluated at the start of the time window of each glacier.
 It needs the bed to be trained, so only `SciMLSensitivityAdjoint` supports it.
 
-By default, `σ` is `σ_relative = 1` times the roughness of the starting bed `glacier.B`, so
-that one value fits any glacier and grid: with the defaults the smoothness term is about 1
-when the inverted bed is as rough as the starting one, that is, the mean of the squared
-slopes of `B` divided by the same mean on the starting bed. To use a fixed `σ` instead, give
-`σ`, for example `σ = 0.3` m/m of the gradient.
+By default, `σ` is the roughness of the starting bed `glacier.B` (`σ_relative = 1`), so one
+value fits any glacier and grid. The smoothness term is then about 1 when the inverted bed is
+as rough as the starting one. To use a fixed `σ` instead, give it, for example `σ = 0.3` m/m
+for the gradient.
 
 # Keyword Arguments
 
@@ -276,9 +276,8 @@ function loss(
         normalization::F
 ) where {F <: AbstractFloat}
     if regType.operator == :gradient
-        # The slope lives on the edge between two cells: only edges with both cells in the mask count.
-        # `diff_x` and `diff_y` are Huginn's differences of neighbour cells divided by the spacing.
-        # Zygote and Enzyme differentiate them. Their adjoints are `diff_x_adjoint` and `diff_y_adjoint`.
+        # The slope is on the edge between two cells: only edges with both cells in the mask
+        # count. The adjoints of `diff_x` and `diff_y` are `diff_x_adjoint` and `diff_y_adjoint`.
         mx, my = edge_masks(mask)
         return (masked_mean_sq(Huginn.diff_x(a, Δx), mx) +
                 masked_mean_sq(Huginn.diff_y(a, Δy), my)) / regType.σ^2

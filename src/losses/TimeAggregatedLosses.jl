@@ -534,29 +534,31 @@ function check_loss(lossType::Union{LossH, LossV}, simulation)
     # The options are checked now, and not in the first call of the loss
     observation_weights(lossType.weighting, [0.0], (0.0, 1.0))
     lossType isa LossH && warn_empty_thickness_mask(lossType, simulation)
-    # The observations of a LogSum must be non-negative: its residual is a log of the ratio
-    # model / observation. Checked here, once, instead of on every call of the loss.
     lossType.loss isa LogSum && check_logsum_observations(lossType, simulation)
     return nothing
 end
-# The observations of a `LogSum` must be non-negative, so that its residual, a log of the
-# ratio model / observation, is defined. Called once by `check_loss`, not by the loss itself.
-function check_logsum_observations(lossType::Union{LossH, LossV}, simulation)
+# A `LogSum` takes the log of model / observation, so the observations cannot be negative.
+# We check it once here, and not at every call of the loss.
+function check_logsum_observations(lossType::Union{LossH, LossV, LossAvgV}, simulation)
     for glacier in simulation.glaciers
         if lossType isa LossH
             isnothing(glacier.thicknessData) && continue
-            grids = glacier.thicknessData.H
+            grids = something(glacier.thicknessData.H, [])
         else
-            isnothing(glacier.velocityData) && continue
-            grids = lossType.component == :abs ? glacier.velocityData.vabs :
-                    vcat(glacier.velocityData.vx, glacier.velocityData.vy)
+            data = glacier.velocityData
+            isnothing(data) && continue
+            grids = lossType.component == :abs ? something(data.vabs, []) :
+                    vcat(something(data.vx, []), something(data.vy, []))
         end
-        bad = sum(sum(g .< 0) for g in grids)
-        bad == 0 && continue
+        n_negative = sum(g -> count(<(0), g), grids; init = 0)
+        n_negative == 0 && continue
         kind = lossType isa LossH ? "thickness" : "velocity"
+        hint = !(lossType isa LossH) && lossType.component == :xy ?
+               " Use `component = :abs`." : ""
         throw(ArgumentError(
-            "$(nameof(typeof(lossType))) with a LogSum needs non-negative $kind observations, " *
-            "but glacier $(glacier.rgi_id) has $bad negative ones."
+            "$(nameof(typeof(lossType))) with a LogSum needs non-negative $kind " *
+            "observations, but glacier $(glacier.rgi_id) has $n_negative negative " *
+            "values.$hint"
         ))
     end
     return nothing
@@ -652,6 +654,7 @@ function check_loss(lossType::LossS, simulation)
     return nothing
 end
 function check_loss(lossType::LossAvgV, simulation)
+    lossType.loss isa LogSum && check_logsum_observations(lossType, simulation)
     for (i, glacier) in enumerate(simulation.glaciers)
         tspan = glacier_tspan(simulation, i)
         if isnothing(glacier.velocityData)

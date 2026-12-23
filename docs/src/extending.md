@@ -280,12 +280,11 @@ MyLoss(; distance = 3) = MyLoss(distance)
 
 # a = prediction, b = reference (both (nx, ny)); mask is TRUE for valid in-glacier
 # pixels; σ is the uncertainty of the data. The argument `normalization` is not used by the
-# built-in losses: they are the mean over the mask of the squared σ-scaled residual,
-# which is what `masked_mean_sq` computes. Must return a scalar.
+# built-in losses. Must return a scalar.
 function ODINN.loss(::MyLoss, a::Matrix, b::Matrix, mask::BitMatrix, normalization;
         σ = one(eltype(a)))
-    r = (a .- b) ./ σ
-    return ODINN.masked_mean_sq(r, mask)
+    r = abs.(a .- b) ./ σ
+    return sum(r[mask]) / max(count(mask), 1)
 end
 ```
 
@@ -306,9 +305,9 @@ params = Parameters(
 function ODINN.backward_loss(
         ::MyLoss, a::Matrix, b::Matrix, mask::BitMatrix, normalization;
         σ = one(eltype(a)))
-    # ∂/∂a of `masked_mean_sq((a − b) / σ)`, restricted to valid pixels
+    # Derivative of the loss with respect to `a`, zero outside the mask
     d = zero(a)
-    g = 2 .* (a .- b) ./ σ .^ 2 ./ max(count(mask), 1)
+    g = sign.(a .- b) ./ σ ./ max(count(mask), 1)
     d[mask] = g[mask]
     return d
 end

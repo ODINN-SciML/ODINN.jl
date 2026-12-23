@@ -108,7 +108,7 @@ With a fixed bed, `B = S - H₀`, with `S` the DEM of the glacier. So when the i
 
 **The unknowns**
 
-At the start of the run, the ice thickness $H_0$, the surface $S_0$ and the bed $B$ are linked by $S_0 = B + H_0$. If you know two of them, the third follows. With a free bed, the unknowns of each cell are $H_0$ and $S_0$, and the bed is what is left, $B = S_0 - H_0$. $H_0$ starts at the thickness product and $S_0$ at the DEM of the glacier. If a thickness survey asks for thinner ice, the inversion can raise the bed and keep the surface where the DEM says. The scaling of the optimizer step for $S_0$ is `scale_S` (5 m by default).
+At the start of the run, the ice thickness $H_0$, the surface $S_0$ and the bed $B$ are linked by $S_0 = B + H_0$. If you know two of them, the third follows. With a free bed, the unknowns of each cell are $H_0$ and $S_0$, and the bed is what is left, $B = S_0 - H_0$. $H_0$ starts at the thickness product and $S_0$ at the DEM of the glacier. If a thickness survey asks for thinner ice, the inversion can raise the bed and keep the surface where the DEM says. `scale_S` (5 m by default) sets the size of the optimizer steps for $S_0$.
 
 With `bed = :fixed`, the bed is known and the only unknown is $H_0$. The surface follows it, $S_0 = B + H_0$.
 
@@ -116,7 +116,7 @@ With `bed = :fixed`, the bed is known and the only unknown is $H_0$. The surface
 
 The outline of the glacier is a hard limit for the ice. Inside the outline (where `glacier.H₀` is not zero), $H_0$ is at least `min_thickness` (1 m by default). Outside it, $H_0$ is zero, also in the zone around the outline where the glacier can advance during the run. In that zone only $S_0$ is free.
 
-That the outline is hard even in the zone where the glacier can advance is a choice. One could leave a free zone around the outline, in case the outline is a bit off: there, $H_0$ would be free as well. It does not help: with a free bed, the inversion puts the extra ice in a deep bed under the DEM surface, where the surface data cannot see it, and the thickness error improves only a little. Outside the outline, $H_0$ is therefore zero, and only $S_0$ is free.
+You could also leave $H_0$ free in a zone around the outline, in case the outline is not exact. We tested this and do not use it. With a free bed, the inversion puts the extra ice in a deep bed below the DEM surface, where the surface data cannot see it, and the thickness error improves only a little.
 
 A hard outline is right when the outline is from the date of the start of the run. Gungnir stores the date of the outline of each glacier. The `Inversion` warns when this date is more than 4 years from the start of the run, and informs when the date is unknown. You can change the 4 years with `outline_date_tolerance` in [`UDEparameters`](@ref). If the outline is much older or younger than the start of the run, the real glacier can be larger or smaller than the outline, and the hard outline cannot follow it. The cells where the thickness product has no value are outside the outline too, see [Thickness products](@ref).
 
