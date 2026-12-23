@@ -173,7 +173,7 @@ ODINN currently supports the following type of regularization, although the deve
 
 To see the `σ` that `InitialThicknessRegularization` or `BedRegularization` uses for a glacier, call `ODINN.prior_σ(prior, glacier)`. `ODINN.field_roughness(a, glacier; operator)` gives the roughness of any field with the definition of `σ_relative`, for example of the inverted bed.
 
-With the defaults, the prior on `H₀` is about 1 when the change of the initial thickness is 30% as rough as `glacier.H₀`. The prior on the bed is about 1 when the bed is as rough as the starting bed `glacier.B`. If you set `σ_relative = nothing`, also give a `reg` with your own `σ`. The default `σ` of 1 m/m² is so large that the prior on `H₀` has almost no effect.
+With the defaults, the prior on `H₀` is about 1 when the change of the initial thickness is 30% as rough as `glacier.H₀`. The prior on the bed is about 1 when the bed is as rough as the starting bed `glacier.B`. For the prior on `H₀`, if you set `σ_relative = nothing`, also give a `reg` with your own `σ`. The default `σ` of 1 m/m² is so large that the prior has almost no effect. For the bed prior, `σ_relative = nothing` gives `σ = 0.3` m/m.
 
 Regularization and empirical losses can be combined together to construct new form of regularizations.
 

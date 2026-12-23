@@ -76,8 +76,9 @@ With the defaults, the prior is:
 R_{H_0} = \\frac{\\operatorname{mean}_\\Omega\\left[\\left(\\nabla^2 (H_0 - H_0^g)\\right)^2\\right]}{0.3^2 \\; \\operatorname{mean}_\\Omega\\left[\\left(\\nabla^2 H_0^g\\right)^2\\right]}
 ```
 
-where `H₀ᵍ` is the starting thickness `glacier.H₀` and `Ω` are the cells of the glacier. So the
-term is about 1 when the change is 30% as rough as the starting thickness.
+where `H₀ᵍ` is the starting thickness `glacier.H₀` and `Ω` are the cells where ice is allowed
+(the outline and a buffer around it). So the term is about 1 when the change is 30% as rough as
+the starting thickness.
 
 If you give your own `reg`, its `σ` is used as it is (see [`TikhonovRegularization`](@ref)).
 Do not set `σ_relative = nothing` with the default `reg`: `σ` is then 1 m/m² and the prior has
@@ -187,8 +188,8 @@ thicker ice, so that the smoothness does not flatten the bed where the data say 
 R = \\text{reg}(B) - \\gamma \\, \\text{mean}(H_0), \\qquad \\gamma = \\text{convexity} \\cdot A^{\\text{convexity\\_power} - 2}
 ```
 
-where `A` is the area in m² of the cells where ice is allowed (`glacier.mask`, the outline plus a
-buffer), and the mean is over those cells. Both terms follow Jouvet (2023) (see also
+where `A` is the area in m² of the cells where ice is allowed (the outline and a buffer around
+it), and the mean is over those cells. Both terms follow Jouvet (2023) (see also
 Jouvet et al., 2022). The prior is evaluated at the start of the time window of each glacier.
 It needs the bed to be trained, so only `SciMLSensitivityAdjoint` supports it.
 
