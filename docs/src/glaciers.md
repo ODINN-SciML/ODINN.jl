@@ -35,10 +35,10 @@ Besides its climate, a glacier carries the observations that an inversion can us
 
   - **Ice thickness** (`glacier.thicknessData`): the dated GlaThiDa campaigns, one grid per campaign, with the uncertainty of each cell. They are attached with `use_glathida_data = true` in `SimulationParameters`.
   - **Ice surface velocity** (`glacier.velocityData`): the velocity maps of Millan et al. (2022), with `use_velocities = true`. The sign of `vy` is the one of the model velocity `Vy` (the map has a north-up grid, so ODINN flips it), so that velocity losses with `component = :xy` compare the same quantity. When the error bands of the map are in the preprocessed data, the velocity losses use them as uncertainty.
-  - **Surface elevation** (`glacier.surfaceData`): DEMs, each with its date and its uncertainty. Gungnir adds the DEM of OGGM (NASADEM, February 2000, for most glaciers) and the Copernicus DEM (TanDEM-X, 2011 to 2015, with the error map of the product).
+  - **Surface elevation** (`glacier.surfaceElevationData`): DEMs, each with its date and its uncertainty. Gungnir adds the DEM of OGGM (NASADEM, February 2000, for most glaciers) and the Copernicus DEM (TanDEM-X, 2011 to 2015, with the error map of the product).
   - **Elevation change** (`glacier.dhdtData`): the glacier-wide elevation change of Hugonnet et al. (2021).
 
-When a thickness survey has no uncertainty of its own, the losses use a fallback that grows with the observed thickness: `σ(H) = √(σ₀² + (r H)²)`, with `σ₀` = 14 m and `r` = 9% of the thickness (see [`default_σ`](@ref)). It is our own fit on the difference between independent surveys of the same glacier, using about 290 glaciers in GlaThiDa (cells of 137 m). The 14 m is well constrained. The 9% is less certain, because a few glaciers with large differences have a strong effect on it.
+When a thickness survey has no uncertainty of its own, the losses use a fallback that grows with the observed thickness: `σ(H) = √(σ₀² + (r H)²)`, with `σ₀` = 14 m and `r` = 9% of the thickness (see [`default_σ`](@ref ODINN.default_σ)). It is our own fit on the difference between independent surveys of the same glacier, using about 290 glaciers in GlaThiDa (cells of 137 m). The 14 m is well constrained. The 9% is less certain, because a few glaciers with large differences have a strong effect on it.
 
 Gungnir also saves the date of the RGI outline of the glacier, which `Sleipnir.outline_date` reads.
 

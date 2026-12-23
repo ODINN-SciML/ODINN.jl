@@ -137,7 +137,7 @@ loss = MultiLoss(losses = (LossH(loss = L2Sum(distance = 0)), LossAvgV(), LossS(
 
 **The DEMs**
 
-The DEMs are in `glacier.surfaceData` (see `SurfaceData`), with their date and uncertainty. Gungnir adds them to the glacier directories: the DEM of OGGM (NASADEM, February 2000, for most glaciers) and the Copernicus DEM (TanDEM-X, 2011 to 2015, with the mean date of the acquisitions of the glacier and the error map of the product).
+The DEMs are in `glacier.surfaceElevationData` (see `SurfaceElevationData`), with their date and uncertainty. Gungnir adds them to the glacier directories: the DEM of OGGM (NASADEM, February 2000, for most glaciers) and the Copernicus DEM (TanDEM-X, 2011 to 2015, with the mean date of the acquisitions of the glacier and the error map of the product).
 
 The products do not give the whole uncertainty. A radar signal goes some metres into dry snow and firn, so a radar DEM can be below the real surface of a glacier. This penetration is a bias, and it depends on the elevation, the season and the radar band:
 

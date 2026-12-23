@@ -302,7 +302,7 @@ velocityProduct(lossType::LossAvgV) = :Millan22
 """
     LossS{F <: AbstractFloat} <: TimeAggregatedLoss
 
-Loss on the surface elevation. Each DEM of `glacier.surfaceData` (see `Sleipnir.SurfaceData`)
+Loss on the surface elevation. Each DEM of `glacier.surfaceElevationData` (see `Sleipnir.SurfaceElevationData`)
 is compared with the modelled surface `S = B + H` at the date of the DEM:
 
 ```math
@@ -355,7 +355,7 @@ end
 
 # DEMs of the glacier inside its time window
 function surface_obs_in_window(simulation, glacier_idx)
-    data = simulation.glaciers[glacier_idx].surfaceData
+    data = simulation.glaciers[glacier_idx].surfaceElevationData
     isnothing(data) && return Int[]
     tspan = glacier_tspan(simulation, glacier_idx)
     return findall(t -> tspan[1] <= t <= tspan[2], data.t)
@@ -363,8 +363,8 @@ end
 
 # Observed surface with zeros where it is not used, and the weight of each cell
 function surface_obs_weights(lossType::LossS, glacier, k)
-    S_obs = glacier.surfaceData.S[k]
-    σ_pixel = glacier.surfaceData.σ[k]
+    S_obs = glacier.surfaceElevationData.S[k]
+    σ_pixel = glacier.surfaceElevationData.σ[k]
     used = isfinite.(S_obs) .& isfinite.(σ_pixel) .& .!glacier.mask
     w = ifelse.(used, 1 ./ (σ_pixel .^ 2 .+ lossType.σ_sys^2), zero(eltype(σ_pixel))) ./
         max(count(used), 1)
@@ -390,7 +390,7 @@ function time_aggregated_loss(
     ℓ = zero(F)
     for k in obs
         i = @ignore_derivatives only(
-            Sleipnir.indFromT(tspan, [glacier.surfaceData.t[k]], t))
+            Sleipnir.indFromT(tspan, [glacier.surfaceElevationData.t[k]], t))
         S_obs, w = @ignore_derivatives surface_obs_weights(lossType, glacier, k)
         S = B .+ max.(H_pred[i], zero(eltype(H_pred[i])))
         ℓ += sum(w .* (S .- S_obs) .^ 2)
@@ -510,7 +510,7 @@ function discretePostIntegralLossSteps(lossType::LossAvgV, simulation, glacier_i
     return tLoss
 end
 function discretePostIntegralLossSteps(lossType::LossS, simulation, glacier_idx)
-    data = simulation.glaciers[glacier_idx].surfaceData
+    data = simulation.glaciers[glacier_idx].surfaceElevationData
     isnothing(data) && return Vector{Float64}()
     return Vector{Float64}(data.t[surface_obs_in_window(simulation, glacier_idx)])
 end
@@ -637,7 +637,8 @@ function check_loss(lossType::LossS, simulation)
     for (i, glacier) in enumerate(simulation.glaciers)
         tspan = glacier_tspan(simulation, i)
         obs = surface_obs_in_window(simulation, i)
-        dems = isnothing(glacier.surfaceData) ? "missing" : glacier.surfaceData.t
+        dems = isnothing(glacier.surfaceElevationData) ? "missing" :
+               glacier.surfaceElevationData.t
         free_bed = bed_is_free(θ, i)
         if isempty(obs)
             msg = "LossS: glacier $(glacier.rgi_id) has no DEM inside its time window \
@@ -645,9 +646,10 @@ function check_loss(lossType::LossS, simulation)
             free_bed && throw(ArgumentError(msg * " The free bed needs the surface: add a \
                 DEM, or use `InitialCondition(...; bed = :fixed)`."))
             @warn msg * " The loss does not use it."
-        elseif free_bed && all(t -> t - tspan[1] > step, glacier.surfaceData.t[obs])
+        elseif free_bed &&
+               all(t -> t - tspan[1] > step, glacier.surfaceElevationData.t[obs])
             @warn "LossS: glacier $(glacier.rgi_id) has no DEM at the start of its time \
-                window $(tspan), only at $(glacier.surfaceData.t[obs]), so nothing pins the \
+                window $(tspan), only at $(glacier.surfaceElevationData.t[obs]), so nothing pins the \
                 initial surface of the free bed."
         end
     end

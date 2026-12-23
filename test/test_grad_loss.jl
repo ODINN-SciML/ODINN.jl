@@ -312,10 +312,10 @@ function test_grad_finite_diff(
             σ₂ = ones(size(S₂))
             k = findfirst(>(0), glacier.H₀)
             S₂[k] = σ₂[k] = NaN
-            surfaceData = Sleipnir.SurfaceData(
+            surfaceElevationData = Sleipnir.SurfaceElevationData(
                 t = [glacier_tspan(params, glacier)[1], tstops[cld(end, 2)]],
                 S = [copy(glacier.S), S₂], σ = [zero(glacier.S), σ₂])
-            Sleipnir.Glacier2D(glacier; surfaceData = surfaceData)
+            Sleipnir.Glacier2D(glacier; surfaceElevationData = surfaceElevationData)
         end
     end
 
@@ -753,7 +753,7 @@ function test_free_bed()
 
     # The DEMs are the surface at the start and 2 m higher later, so a state that matches
     # them adds nothing to the loss, also with a cell without value
-    t = glacier.surfaceData.t
+    t = glacier.surfaceElevationData.t
     @test ODINN.time_aggregated_loss(LossS(), [H₀, H₀ .+ 2.0], nothing, nothing, nothing,
         nothing, t, 1, θ, simulation, 1.0, (;)) ≈ 0.0 atol = 1e-12
     @test ODINN.time_aggregated_loss(LossS(), [H₀, H₀], nothing, nothing, nothing,
@@ -793,7 +793,7 @@ function test_free_bed()
     @test isnothing(ODINN.check_loss(LossS(), simulation))
     t₁ = glacier_tspan(simulation, 1)[2]
     simulation.parameters.simulation.glacier_tspans[glacier.rgi_id] = (
-        last(glacier.surfaceData.t) + 0.5, t₁)
+        last(glacier.surfaceElevationData.t) + 0.5, t₁)
     @test_throws ArgumentError ODINN.check_loss(LossS(), simulation)
     # Without a free bed, the DEMs are only a loss, so a missing one is a warning
     @test_logs (:warn, r"no DEM inside its time window") ODINN.check_loss(
